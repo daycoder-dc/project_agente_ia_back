@@ -1,20 +1,21 @@
 export default () => ({
-  port: parseInt(String(process.env.SERVER_PORT), 10) || 3200,
+  port: parseInt(process.env.SERVER_PORT || "3000", 10),
   env: process.env.SERVER_ENV || 'dev',
   cors: {
-    origin: process.env.SERVER_CORS_ORIGIN || 'http://localhost:4200'
+    origin: process.env.SERVER_CORS_ORIGIN || '*'
   },
   rate: {
-    seconds: parseInt(String(process.env.RATE_SECONDS), 10) || 60,
-    limit: parseInt(String(process.env.RATE_LIMIT), 10) || 1000
+    seconds: parseInt(process.env.RATE_SECONDS || "60", 10),
+    limit: parseInt(process.env.RATE_LIMIT || "1000", 10)
   },
   database: {
     host: process.env.DATABASE_HOST || 'localhost',
-    port: parseInt(String(process.env.DATABASE_PORT), 10) || 5432,
+    port: parseInt(process.env.DATABASE_PORT || "5432", 10),
     username: process.env.DATABASE_USERNAME || 'postgres',
-    password: process.env.DATABASE_PASSWORD || 'admin-123456',
-    name: process.env.DATABASE_NAME || 'db_hla',
-    logs: /^true$/ig.test(String(process.env.DATABASE_LOG))
+    password: process.env.DATABASE_PASSWORD || 'postgres',
+    name: process.env.DATABASE_NAME || 'test',
+    sync: JSON.parse(process.env.DATABASE_SYNC || "false"),
+    logs: JSON.parse(process.env.DATABASE_LOG || "false")
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'S3gur1d4d?',
@@ -22,5 +23,8 @@ export default () => ({
   },
   cookie: {
     secret: process.env.COOKIE_SECRET || "S3gur1d4d?"
+  },
+  session: {
+    secret: process.env.SESSION_SECRET || "S3gur1d4d"
   }
 });

@@ -22,10 +22,11 @@ async function bootstrap() {
 
   const logger = new Logger('HLA')
   const configService = app.get(ConfigService);
-  const port = configService.get('port');
-  const env = configService.get('env');
-  const cors_origin = configService.get('cors.origin');
-  const cookie_secret = configService.get('cookie.secret');
+  const port = configService.get<number>('port');
+  const env = configService.get<string>('env');
+  const cors_origin = configService.get<string>('cors.origin');
+  const cookie_secret = configService.get<string>('cookie.secret');
+  const session_secret = configService.get<string>("session.secret");
 
   app.set('query parser', 'extended');
 
@@ -52,13 +53,15 @@ async function bootstrap() {
     })
   );
 
-  app.use(
-    session({
-      secret: 'obs2NJwma%N$N3',
-      resave: false,
-      saveUninitialized: false
-    })
-  );
+  if (session_secret) {
+    app.use(
+      session({
+        secret: session_secret,
+        resave: false,
+        saveUninitialized: false
+      })
+    );
+  }
 
   app.use(
     helmet({
@@ -72,9 +75,11 @@ async function bootstrap() {
     cookieParser(cookie_secret)
   );
 
-  await app.listen(port, () => {
-    logger.debug(`Running on http://localhost:${port} 🚀`);
-  });
+  if (port) {
+    await app.listen(port, () => {
+      logger.debug(`Running on http://localhost:${port} 🚀`);
+    });
+  }
 }
 
 bootstrap();

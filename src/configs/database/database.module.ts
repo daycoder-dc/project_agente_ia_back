@@ -14,7 +14,10 @@ import { Module } from "@nestjs/common";
         username: configService.get('database.username')!,
         password: configService.get('database.password'),
         database: configService.get('database.name')!,
-        synchronize: configService.get('env') == 'dev' ? true : false,
+        synchronize: (
+          configService.get('env') == 'dev' ?
+          configService.get<boolean>("database.sync") : false
+        ),
         logging: configService.get<boolean>('database.logs'),
         logger: "simple-console",
         autoLoadEntities: true,
