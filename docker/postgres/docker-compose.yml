@@ -1,0 +1,14 @@
+services:
+  postgres-db:
+    image: postgres:latest
+    container_name: postgres-hli
+    shm_size: 128mb
+    environment:
+      POSTGRES_PASSWORD: admin-123456
+    ports:
+      - 5467:5432
+    volumes:
+      - postgres-dt:/var/lib/postgresql/data
+
+volumes:
+  postgres-dt:
