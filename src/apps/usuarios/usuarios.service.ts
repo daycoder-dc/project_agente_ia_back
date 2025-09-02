@@ -10,13 +10,17 @@ export class UsuariosService {
   constructor(private readonly dts: DataSource) {}
 
   async findAll() {
-    const usuarios = await this.dts.getRepository(UsrUsuariosEntity)
-      .createQueryBuilder("usr")
-      .select(["usr.id", "usr.correo", "usr.estado_id", "fecha_sistema"])
-      .where("usr.eliminado = :eliminado", { eliminado: false })
-      .getMany();
-
-    return usuarios;
+    try {
+      return await this.dts.getRepository(UsrUsuariosEntity)
+        .createQueryBuilder("usr")
+        .select(["usr.id", "usr.correo", "usr.estado_id", "fecha_sistema"])
+        .where("usr.eliminado = :eliminado", { eliminado: false })
+        .getMany();
+    } catch (error) {
+      throw new InternalServerErrorException("Ocurrio un error en la consulta de usuarios", {
+        cause: error
+      });
+    }
   }
 
   async create(usuario: CrearUsuarioDto) {
@@ -41,15 +45,13 @@ export class UsuariosService {
       throw new ForbiddenException("Este correo ya existe");
     }
 
-    return this.dts.transaction(async (transaction) => {
+    return this.dts.transaction((transaction) => {
       try {
-        await transaction.save(UsrUsuariosEntity, {
+        return transaction.save(UsrUsuariosEntity, {
           correo: usuario.correo.trim(),
           password: bcryt.hashSync(usuario.password, 10),
           estado_id: 1 // Activo
         });
-
-        return { status: HttpStatus.CREATED };
       } catch (error) {
         throw new InternalServerErrorException("Ocurrio un error al guardar el usuario", {
           cause: error

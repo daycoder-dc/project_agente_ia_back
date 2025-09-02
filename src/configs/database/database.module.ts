@@ -18,7 +18,10 @@ import { Module } from "@nestjs/common";
           configService.get('env') == 'dev' ?
           configService.get<boolean>("database.sync") : false
         ),
-        logging: configService.get<boolean>('database.logs'),
+        logging: (
+          configService.get("env") == "dev" &&
+          configService.get("database.sync") == true ? true : false
+        ),
         logger: "simple-console",
         autoLoadEntities: true,
         schema: 'public',

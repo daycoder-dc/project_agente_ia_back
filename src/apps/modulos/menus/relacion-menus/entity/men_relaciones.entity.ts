@@ -1,5 +1,5 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
-import { MenMenusEntity } from "./men_menus.entity";
+import { MenMenusEntity } from "@app/modulos/menus/entity/men_menus.entity";
 
 @Entity({ schema: "mod_administracion", })
 export class MenRelacionesEntity {

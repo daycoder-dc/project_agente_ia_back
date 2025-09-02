@@ -1,16 +1,19 @@
-import { MenRelacionesEntity } from "./entity/men_relaciones.entity";
+import { RelacionMenusModules } from "./relacion-menus/relacion-menus.module";
+import { TiposMenusModule } from "./tipos-menus/tipos-menus.module";
 import { MenMenusEntity } from "./entity/men_menus.entity";
-import { MenTiposEntity } from "./entity/men_tipos.entity";
+import { MenusController } from "./menus.controller";
 import { TypeOrmModule } from "@nestjs/typeorm";
+import { MenusService } from "./menus.service";
 import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      MenTiposEntity,
-      MenMenusEntity,
-      MenRelacionesEntity,
-    ])
-  ]
+    TiposMenusModule,
+    RelacionMenusModules,
+    TypeOrmModule.forFeature([ MenMenusEntity ])
+  ],
+  controllers: [ MenusController ],
+  providers: [ MenusService ],
+  exports: [ MenusService ]
 })
 export class MenMenusModule {}

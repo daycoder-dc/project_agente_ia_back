@@ -1,4 +1,5 @@
 export default () => ({
+  host: process.env.SERVER_HOST || "127.0.0.1",
   port: parseInt(process.env.SERVER_PORT || "3000", 10),
   env: process.env.SERVER_ENV || 'dev',
   cors: {
@@ -14,8 +15,7 @@ export default () => ({
     username: process.env.DATABASE_USERNAME || 'postgres',
     password: process.env.DATABASE_PASSWORD || 'postgres',
     name: process.env.DATABASE_NAME || 'test',
-    sync: JSON.parse(process.env.DATABASE_SYNC || "false"),
-    logs: JSON.parse(process.env.DATABASE_LOG || "false")
+    sync: JSON.parse(process.env.DATABASE_SYNC || "false")
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'S3gur1d4d?',
@@ -25,6 +25,9 @@ export default () => ({
     secret: process.env.COOKIE_SECRET || "S3gur1d4d?"
   },
   session: {
-    secret: process.env.SESSION_SECRET || "S3gur1d4d"
+    secret: process.env.SESSION_SECRET || "S3gur1d4d?"
+  },
+  csrf: {
+    secret: process.env.CSRF_SECRET || "S3gur1d4d?"
   }
 });

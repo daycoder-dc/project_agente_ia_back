@@ -46,10 +46,14 @@ export class AuthService {
 
     const token = this.jwt.sign({ sub: usuario.id });
 
-    res.cookie("token", token, {
-      httpOnly: false,
-      secure: false,
+    res.cookie("vendetta", token, {
+      httpOnly: true,
+      secure: true,
       sameSite: "lax"
+    });
+
+    res.cookie("rubbing", "", {
+      maxAge: 0
     });
 
     return {
@@ -58,7 +62,7 @@ export class AuthService {
   }
 
   async close(res: Response) {
-    res.cookie("token", "", {
+    res.cookie("vendetta", "", {
       maxAge: 0
     });
 

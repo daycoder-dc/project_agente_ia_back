@@ -9,17 +9,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor (private configService: ConfigService) {
     super({
       jwtFromRequest: (req: Request) => {
-        const xsrf = req.headers["x-custom-xsrf-header"];
-        const token = req.cookies["token"];
-        const method = req.method;
+        const token = req.cookies["vendetta"];
 
         if (token && token != "") {
-          if (method != "GET") {
-            if (!xsrf || xsrf != token) {
-              return null;
-            }
-          }
-
           return token;
         }
 

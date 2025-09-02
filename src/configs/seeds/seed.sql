@@ -1,6 +1,7 @@
 create database db_hla encoding 'UTF-8';
 
 create schema mod_administracion;
+create schema mod_pqr;
 
 -- Datos del modulo de ubicaciones
 insert into mod_administracion.ubc_tipos ("id", "nombre") values
@@ -28,7 +29,7 @@ insert into mod_administracion.usr_estados ("id", "nombre") values
 (3,'Bloqueado');
 
 -- Datos para el modulo de menus
-insert into mod_sistema.men_tipo ("id", "nombre") values
+insert into mod_administracion.men_tipos ("id", "nombre") values
 (1,'Menú'),
 (2,'Sub menú'),
 (3,'Vista'),

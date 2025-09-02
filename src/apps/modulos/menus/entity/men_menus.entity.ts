@@ -1,6 +1,6 @@
-import { ModModulosEntity } from "@app/modulos/entity/mod_modulos.entity";
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
-import { MenTiposEntity } from "./men_tipos.entity";
+import { MenTiposEntity } from "@app/modulos/menus/tipos-menus/entity/men_tipos.entity";
+import { ModModulosEntity } from "@app/modulos/entity/mod_modulos.entity";
 
 @Entity({ schema: "mod_administracion", name: "men_menus" })
 export class MenMenusEntity {
