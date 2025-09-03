@@ -1,0 +1,14 @@
+services:
+  postgres-db:
+    image: postgres:latest
+    container_name: postgres-hla
+    shm_size: 128mb
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - 5432:5432
+    volumes:
+      - postgres-dt:/var/lib/postgresql/data
+
+volumes:
+  postgres-dt:
