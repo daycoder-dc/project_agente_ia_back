@@ -1,12 +1,14 @@
 import { ConsoleLogger, Logger, ValidationPipe, VersioningType } from '@nestjs/common';
 import { HttpExceptionFilter } from '@config/exception-filter/http-exception.filter';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
-import { NestFactory } from '@nestjs/core';
 import { AppModule } from '@app/app.module';
+import { NestFactory } from '@nestjs/core';
+import { RedisStore } from 'connect-redis';
 import cookieParser from 'cookie-parser';
-// import { doubleCsrf } from 'csrf-csrf';
 import session from 'express-session';
+import { createClient } from 'redis';
 import morgan from 'morgan';
 import helmet from 'helmet';
 
@@ -27,11 +29,17 @@ async function bootstrap() {
   const cors_origin = configService.get<string>('cors.origin');
   const cookie_secret = configService.get<string>('cookie.secret');
   const session_secret = configService.get<string>("session.secret");
-  // const csrf_secret = configService.get<string>("csrf.secret")!;
 
-  // const csrf = doubleCsrf({
-  //   getSecret: () => csrf_secret,
-  // });
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle("HLA")
+    .setDescription("Documentación")
+    .setVersion("1.0")
+    .build();
+
+  const documentFactory = () =>
+    SwaggerModule.createDocument(app, swaggerConfig);
+
+  const redisClient = createClient();
 
   app.useBodyParser("urlencoded", { extended: true });
   app.useBodyParser("json", { limit: "100mb" });
@@ -65,13 +73,40 @@ async function bootstrap() {
   );
 
   if (session_secret) {
-    app.use(
-      session({
-        secret: session_secret,
-        resave: false,
-        saveUninitialized: false
-      })
-    );
+    try {
+      await redisClient.connect();
+
+      app.use(
+        session({
+          store: new RedisStore({
+            client: redisClient,
+          }),
+          secret: session_secret,
+          name: "eccentric",
+          resave: false,
+          saveUninitialized: false,
+          cookie: {
+            sameSite: "lax",
+          }
+        })
+      );
+    } catch (error) {
+      logger.error("No se pudo conectar a redis");
+
+      app.use(
+        session({
+          secret: session_secret,
+          name: "eccentric",
+          resave: false,
+          saveUninitialized: false,
+          cookie: {
+            sameSite: "lax",
+          }
+        })
+      );
+
+      logger.warn("Sesión configurada por local");
+    }
   }
 
   app.use(
@@ -86,10 +121,15 @@ async function bootstrap() {
     cookieParser(cookie_secret)
   );
 
+  SwaggerModule.setup("api", app, documentFactory, {
+    customSiteTitle: "HLA"
+  });
+
   if (port) {
     const logServer = async () => {
       const url = await app.getUrl();
       logger.log(`Running on ${url} 🚀`);
+      logger.log(`Documentation on ${url}/api 🕵️‍♂️`);
     }
 
     if (host) {

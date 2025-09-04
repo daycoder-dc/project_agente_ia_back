@@ -1,0 +1,30 @@
+import { Body, Controller, Get, Param,
+  Patch, Post, Query, Session } from "@nestjs/common";
+import { EditarRolDto } from "./dto/editar.rol";
+import { RolesService } from "./roles.service";
+import { CrearRolDto } from "./dto/crear-rol";
+
+@Controller("roles")
+export class RolesController {
+  constructor (private readonly rolesService: RolesService) {}
+
+  @Get("all")
+  async findAll() {
+    return this.rolesService.findAll();
+  }
+
+  @Get("find:id")
+  async findOne(@Param("id") id: number) {
+    return this.rolesService.findOne(id);
+  }
+
+  @Post("create")
+  async create(@Body() rol: CrearRolDto, @Session() session:Record<string, any>) {
+    return this.rolesService.create(rol, session);
+  }
+
+  @Patch("update")
+  async update(@Body() rol: EditarRolDto, @Query("id") id: number, @Session() session: Record<string, any>) {
+    return this.rolesService.update(rol, id, session);
+  }
+}

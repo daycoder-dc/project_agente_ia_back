@@ -25,7 +25,8 @@
       "@config/*": ["./src/configs/*"],
       "@app/*": ["./src/apps/*"],
       "@decorator/*": ["./src/decorators/*"],
-      "@guards/*": ["./src/guards/*"]
+      "@guards/*": ["./src/guards/*"],
+      "@type/*": ["./src/types/*"]
     }
   }
 }

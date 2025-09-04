@@ -1,21 +1,21 @@
-import { ForbiddenException, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException,
+  Injectable, InternalServerErrorException } from "@nestjs/common";
 import { ModModulosEntity } from "./entity/mod_modulos.entity";
-import { CrearModulo } from "./dto/crear-modulo";
+import { EditarModuloDto } from "./dto/editar-modulo";
+import { CrearModuloDto } from "./dto/crear-modulo";
 import { DataSource } from "typeorm";
 
 @Injectable()
 export class ModulosService {
-  constructor (private readonly dts: DataSource) {}
+  constructor(private readonly dts: DataSource) { }
 
   async findAll() {
     try {
       return await this.dts.getRepository(ModModulosEntity)
-        .createQueryBuilder("mod")
-        .select(["mod.id", "mod.nombre", "mod.schema", "mod.es_base", "mod.fecha_sistema"])
-        .where("mod.eliminado = :eliminado", {
-          eliminado: false
-        })
-        .getMany();
+        .find({
+          where: { eliminado: false },
+          order: { id: "ASC" }
+        });
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error en la consulta de modulos", {
         cause: error
@@ -23,24 +23,36 @@ export class ModulosService {
     }
   }
 
-  async create(modulo: CrearModulo) {
-    let modulo_existe = false;
-
+  async finOne(id: number) {
     try {
-      modulo_existe = await this.dts.getRepository(ModModulosEntity)
-        .createQueryBuilder("mod")
-        .where("mod.eliminado = :eliminado and mod.nombre = :nombre", {
+      return await this.dts.getRepository(ModModulosEntity)
+        .findOneBy({
           eliminado: false,
-          nombre: modulo.nombre
-        })
-        .getExists()
+          id: id
+        });
     } catch (error) {
-      throw new InternalServerErrorException("Ocurrio un error al verificar el módulo", {
+      throw new InternalServerErrorException("Ocurrio un error en la consulta de modulos", {
         cause: error
       });
     }
+  }
 
-    if (modulo_existe) {
+  async create(modulo: CrearModuloDto, session: Record<string, any>) {
+    const nombre_modulo_existe = async () => {
+      try {
+        return await this.dts.getRepository(ModModulosEntity)
+          .existsBy({
+            eliminado: false,
+            nombre: modulo.nombre
+          });
+      } catch (error) {
+        throw new InternalServerErrorException("Ocurrio un error al verificar el módulo", {
+          cause: error
+        });
+      }
+    }
+
+    if (await nombre_modulo_existe()) {
       throw new ForbiddenException("Este módulo ya existe");
     }
 
@@ -49,12 +61,55 @@ export class ModulosService {
         return transaction.save(ModModulosEntity, {
           nombre: modulo.nombre,
           schema: modulo.schema,
-          es_base: modulo?.es_base
+          es_base: modulo?.es_base,
+          creado_por: session.usuario.id
         });
       } catch (error) {
         throw new InternalServerErrorException("Ocurrio un error al guardar el módulo", {
           cause: error
         });
+      }
+    });
+  }
+
+  async update(modulo: EditarModuloDto, id: number, session: Record<string, any>) {
+    const modulo_existe = async () => {
+      try {
+        return await this.dts.getRepository(ModModulosEntity)
+          .existsBy({
+            eliminado: false,
+            id: id
+          });
+      } catch (error) {
+        throw new InternalServerErrorException("Ocurrio un error al consutar el módulo", {
+          cause: error
+        });
+      }
+    }
+
+    if (!await modulo_existe()) {
+      throw new BadRequestException("No existe el módulo a actualizar");
+    }
+
+    return this.dts.transaction(async (transaction) => {
+      try {
+        const fecha = new Date();
+
+        return await transaction.update(ModModulosEntity, {
+          id: id
+        }, {
+          nombre: modulo.nombre,
+          schema: modulo.schema,
+          es_base: modulo.es_base,
+          habilitado: modulo.habilitado,
+          eliminado: modulo.eliminado,
+          editado_por: session.usuario.id,
+          fecha_editado: fecha.toISOString()
+        });
+      } catch (error) {
+        throw new InternalServerErrorException("Ocurrio un error al actualizar el rol", {
+          cause: error
+        })
       }
     });
   }
