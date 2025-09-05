@@ -9,7 +9,7 @@ export class UsrUsuariosEntity {
   @Column({ type: "varchar", nullable: false, unique: true })
   correo: string;
 
-  @Column({ type: "text", nullable: false })
+  @Column({ type: "text", nullable: false, select: false })
   password: string;
 
   @Column({ type: "int4", nullable: false })

@@ -1,14 +1,19 @@
 import { IsBoolean, IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
-export class CrearModulo {
+@ApiSchema({ name: "CrearModuloRequest" })
+export class CrearModuloDto {
+  @ApiProperty()
   @IsNotEmpty()
   @IsString()
   nombre: string;
 
+  @ApiProperty()
   @IsNotEmpty()
   @IsString()
   schema: string;
 
+  @ApiProperty()
   @IsOptional()
   @IsBoolean()
   es_base: boolean;

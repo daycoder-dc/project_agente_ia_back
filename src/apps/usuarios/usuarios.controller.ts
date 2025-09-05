@@ -6,12 +6,12 @@ import { UsuariosService } from "./usuarios.service";
 export class UsuariosController {
   constructor (private readonly usuariosService: UsuariosService) {}
 
-  @Get()
+  @Get("all")
   async findAll() {
     return this.usuariosService.findAll();
   }
 
-  @Post()
+  @Post("create")
   async create(@Body() usuario: CrearUsuarioDto) {
     return this.usuariosService.create(usuario);
   }

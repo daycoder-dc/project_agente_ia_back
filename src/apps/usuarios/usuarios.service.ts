@@ -1,7 +1,6 @@
+import { ForbiddenException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { UsrUsuariosEntity } from "./entity/usr_usuarios.entity";
 import { CrearUsuarioDto } from "./dto/crear-usuario.dto";
-import { ForbiddenException, HttpStatus, Injectable,
-InternalServerErrorException } from "@nestjs/common";
 import { DataSource } from "typeorm";
 import bcryt from "bcrypt";
 
@@ -12,10 +11,10 @@ export class UsuariosService {
   async findAll() {
     try {
       return await this.dts.getRepository(UsrUsuariosEntity)
-        .createQueryBuilder("usr")
-        .select(["usr.id", "usr.correo", "usr.estado_id", "fecha_sistema"])
-        .where("usr.eliminado = :eliminado", { eliminado: false })
-        .getMany();
+        .find({
+          where: { eliminado: false },
+          order: { id: "ASC" }
+        });
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error en la consulta de usuarios", {
         cause: error
@@ -24,24 +23,21 @@ export class UsuariosService {
   }
 
   async create(usuario: CrearUsuarioDto) {
-    let usuario_existe = false;
-
-    /** Verificar correo */
-    try {
-      usuario_existe = await this.dts.getRepository(UsrUsuariosEntity)
-        .createQueryBuilder("usr")
-        .where("usr.correo = :correo and eliminado = :eliminado", {
-          correo: usuario.correo,
-          eliminado: false
-        })
-        .getExists();
-    } catch (error) {
-      throw new InternalServerErrorException("Ocurrio un error al verificar el correo", {
-        cause: error
-      });
+    const correo_existe = async () => {
+      try {
+        return await this.dts.getRepository(UsrUsuariosEntity)
+          .existsBy({
+            correo: usuario.correo,
+            eliminado: false
+          });
+      } catch (error) {
+        throw new InternalServerErrorException("Ocurrio un error al verificar el correo", {
+          cause: error
+        });
+      }
     }
 
-    if (usuario_existe) {
+    if (await correo_existe()) {
       throw new ForbiddenException("Este correo ya existe");
     }
 

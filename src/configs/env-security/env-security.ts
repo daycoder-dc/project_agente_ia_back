@@ -25,7 +25,7 @@ export default () => ({
     secret: process.env.COOKIE_SECRET || "S3gur1d4d?"
   },
   session: {
-    secret: process.env.SESSION_SECRET || "S3gur1d4d?"
+    secret: process.env.SESSION_SECRET || "S3gur1d4d?",
   },
   csrf: {
     secret: process.env.CSRF_SECRET || "S3gur1d4d?"

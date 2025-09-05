@@ -1,8 +1,7 @@
 services:
   postgres-db:
-    image: postgres:latest
+    image: postgres:17-alpine
     container_name: postgres-hla
-    shm_size: 128mb
     environment:
       POSTGRES_PASSWORD: postgres
     ports:

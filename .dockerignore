@@ -1,0 +1,16 @@
+/.git
+/.vscode
+
+/node_modules
+/dist
+/docker
+logs
+
+.editorconfig
+.gitignore
+.env
+.prettierrc
+*.log
+
+eslint.config.mjs
+Dockerfile
