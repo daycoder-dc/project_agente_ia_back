@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString } from "class-validator";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
 @ApiSchema({ name: "EditarMenuRequest" })
@@ -7,11 +7,6 @@ export class EditarMenuDto {
   @IsOptional()
   @IsString()
   nombre: string;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsInt()
-  modulo_id: number;
 
   @ApiProperty()
   @IsOptional()
@@ -32,6 +27,16 @@ export class EditarMenuDto {
   @IsOptional()
   @IsInt()
   tipo_id: number;
+
+  @ApiProperty({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  visible: boolean;
+
+  @ApiProperty({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  base: boolean;
 
   @ApiProperty({ default: false })
   @IsOptional()

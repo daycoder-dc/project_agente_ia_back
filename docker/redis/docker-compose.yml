@@ -1,6 +1,7 @@
 services:
   redis:
+    container_name: redis-hla
     image: redis:alpine
-    container_name: redis-db
+    restart: always
     ports:
       - 6379:6379

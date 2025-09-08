@@ -1,7 +1,6 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 import { MenTiposEntity } from "@app/menus/tipos-menus/entity/men_tipos.entity";
-import { ModModulosEntity } from "@app/modulos/entity/mod_modulos.entity";
-
+import { MenRelacionesEntity } from "./men_relaciones.entity";
 @Entity({ schema: "mod_administracion", name: "men_menus" })
 export class MenMenusEntity {
   @PrimaryGeneratedColumn()
@@ -9,9 +8,6 @@ export class MenMenusEntity {
 
   @Column({ type: "varchar", nullable: false })
   nombre: string;
-
-  @Column({ type: "int4", nullable: true })
-  modulo_id: number;
 
   @Column({ type: "text", nullable: true })
   ruta: string;
@@ -25,15 +21,17 @@ export class MenMenusEntity {
   @Column({ type: "int4", nullable: false })
   tipo_id: number;
 
+  @Column({ type: "bool", nullable: true, default: true })
+  visible: boolean;
+
+  @Column({ type: "bool", nullable: true, default: false })
+  base: boolean;
+
   @Column({ type: "bool", nullable: true, default: false })
   eliminado: boolean;
 
   @Column({ type: "timestamptz", nullable: true, default: () => "CURRENT_TIMESTAMP" })
   fecha_sistema: string;
-
-  @ManyToOne(() => ModModulosEntity)
-  @JoinColumn({ name: "modulo_id"})
-  modulo: ModModulosEntity;
 
   @ManyToOne(() => MenTiposEntity)
   @JoinColumn({ name: "tipo_id" })

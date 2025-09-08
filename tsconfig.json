@@ -26,7 +26,7 @@
       "@app/*": ["./src/apps/*"],
       "@decorator/*": ["./src/decorators/*"],
       "@guards/*": ["./src/guards/*"],
-      "@type/*": ["./src/types/*"]
+      "@type/*": ["src/apps/menus/types/*"]
     }
   }
 }

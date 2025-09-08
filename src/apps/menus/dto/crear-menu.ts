@@ -1,5 +1,6 @@
-import { IsInt, IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, ValidateNested } from "class-validator";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
+import { Type } from "class-transformer";
 
 @ApiSchema({ name: "CrearMenuRequest" })
 export class CrearMenuDto {
@@ -7,11 +8,6 @@ export class CrearMenuDto {
   @IsNotEmpty()
   @IsString()
   nombre: string;
-
-  @ApiProperty()
-  @IsNotEmpty()
-  @IsInt()
-  modulo_id: number;
 
   @ApiProperty()
   @IsOptional()
@@ -32,4 +28,21 @@ export class CrearMenuDto {
   @IsNotEmpty()
   @IsInt()
   tipo_id: number;
+
+  @ApiProperty({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  visible: boolean;
+
+  @ApiProperty({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  base: boolean;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsArray()
+  @ValidateNested()
+  @Type(() => CrearMenuDto)
+  submenus: CrearMenuDto[]
 }

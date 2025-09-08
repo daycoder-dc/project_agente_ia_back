@@ -9,7 +9,10 @@ export class TiposMenusService {
   async findAll() {
     try {
       return await this.dts.getRepository(MenTiposEntity)
-        .findBy({ eliminado: false });
+        .find({
+          where: { eliminado: false },
+          order: { id: "ASC" }
+        });
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error al consultar los tipos de menus", {
         cause: error

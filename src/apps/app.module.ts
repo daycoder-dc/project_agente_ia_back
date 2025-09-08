@@ -2,7 +2,6 @@ import { UbicacionesModule } from './ubicaciones/ubicaciones.module';
 import { JwtStrategy } from '@config/jwt-strategy/jwt-strategy';
 import { EmpEmpresasModule } from './empresas/empresas.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
-import { ModulosModule } from './modulos/modulos.module';
 import { JwtAuthGaurd } from 'src/guards/jwt-auth.guard';
 import { ConfigsModule } from '@config/configs.module';
 import { MenMenusModule } from './menus/menus.modules';
@@ -18,7 +17,6 @@ import { Module } from '@nestjs/common';
     UbicacionesModule,
     UsuariosModule,
     EmpEmpresasModule,
-    ModulosModule,
     MenMenusModule,
     RolesModule,
     AuthModule
