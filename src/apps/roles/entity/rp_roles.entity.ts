@@ -33,6 +33,6 @@ export class RpRolesEntity {
   @Column({ type: "timestamptz", nullable: true, default: () => "CURRENT_TIMESTAMP" })
   fecha_sistema: string;
 
-  @OneToMany(() => RpPermisosEntity, (permiso) => permiso.menu)
+  @OneToMany(() => RpPermisosEntity, (permiso) => permiso.rol)
   permisos: RpPermisosEntity[];
 }

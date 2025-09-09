@@ -14,9 +14,6 @@ export class RolesService {
     try {
       return await this.dts.getRepository(RpRolesEntity)
         .createQueryBuilder("r")
-        .leftJoinAndSelect("r.permisos", "p", "p.eliminado = :eliminado",{
-          eliminado: false
-        })
         .where("r.eliminado = :eliminado", {
           eliminado: false
         })
@@ -33,7 +30,7 @@ export class RolesService {
     try {
       return await this.dts.getRepository(RpRolesEntity)
         .createQueryBuilder("r")
-        .leftJoinAndSelect("r.permisos", "p", "p.eliminado = :eliminado",{
+        .leftJoinAndSelect("r.permisos", "p", "p.eliminado = :eliminado", {
           eliminado: false
         })
         .where("r.eliminado = :eliminado and r.id = :id", {
@@ -137,19 +134,21 @@ export class RolesService {
           fecha_editado: fecha.toISOString()
         });
 
-        for (const permiso of rol.permisos) {
-          const data = {
-            menu_id: permiso.menu_id,
-            p_ver: permiso.p_ver,
-            p_crear: permiso.p_crear,
-            p_editar: permiso.p_editar,
-            p_eliminar: permiso.p_eliminar
-          };
+        if (rol.permisos) {
+          for (const permiso of rol.permisos) {
+            const data = {
+              menu_id: permiso.menu_id,
+              p_ver: permiso.p_ver,
+              p_crear: permiso.p_crear,
+              p_editar: permiso.p_editar,
+              p_eliminar: permiso.p_eliminar
+            };
 
-          if (permiso.id > 0) {
-            await transaction.update(RpPermisosEntity, { id: permiso.id }, data);
-          } else {
-            await transaction.save(RpPermisosEntity, { rol_id: id, ...data });
+            if (permiso.id > 0) {
+              await transaction.update(RpPermisosEntity, { id: permiso.id }, data);
+            } else {
+              await transaction.save(RpPermisosEntity, { rol_id: id, ...data });
+            }
           }
         }
       } catch (error) {

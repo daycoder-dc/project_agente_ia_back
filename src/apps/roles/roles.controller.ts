@@ -12,7 +12,7 @@ export class RolesController {
     return this.rolesService.findAll();
   }
 
-  @Get("find:id")
+  @Get("find/:id")
   async findOne(@Param("id") id: number) {
     return this.rolesService.findOne(id);
   }

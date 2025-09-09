@@ -41,12 +41,12 @@ export class CrearRolDto {
   @ApiProperty()
   @IsOptional()
   @IsString()
-  descripcion: string;
+  descripcion?: string;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  es_admin: boolean;
+  es_admin?: boolean;
 
   @ApiProperty({ type: [CrearPermisoDto]})
   @IsNotEmpty()

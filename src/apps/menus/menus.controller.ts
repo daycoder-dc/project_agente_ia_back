@@ -20,7 +20,7 @@ export class MenusController {
     return this.menusService.findAll();
   }
 
-  @Get("find:id")
+  @Get("find/:id")
   async findOne(@Param("id") id: number) {
     return this.menusService.findOne(id);
   }
