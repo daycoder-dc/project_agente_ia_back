@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
-import { ApiExcludeEndpoint, ApiTags } from "@nestjs/swagger";
+import { Body, Controller, Get, Param, ParseArrayPipe, Patch, Post, Query } from "@nestjs/common";
+import { ApiBody, ApiExcludeEndpoint, ApiTags } from "@nestjs/swagger";
 import { EditarMenuDto } from "./dto/editar-menu";
 import { CrearMenuDto } from "./dto/crear-menu";
 import { MenusService } from "./menus.service";
@@ -9,10 +9,9 @@ import { MenusService } from "./menus.service";
 export class MenusController {
   constructor (private readonly menusService: MenusService) {}
 
-  @ApiExcludeEndpoint()
-  @Get("get-menu")
-  async getMenu() {
-    return this.menusService.getMenu();
+  @Get("structure")
+  async structure() {
+    return this.menusService.structure();
   }
 
   @Get("all")
@@ -27,7 +26,8 @@ export class MenusController {
   }
 
   @Post("create")
-  async create(@Body() menu: CrearMenuDto) {
+  @ApiBody({ type: [ CrearMenuDto ]})
+  async create(@Body(new ParseArrayPipe({ items: CrearMenuDto })) menu: CrearMenuDto[]) {
     return this.menusService.create(menu);
   }
 

@@ -1,7 +1,8 @@
 services:
   postgres-db:
-    image: postgres:17-alpine
     container_name: postgres-hla
+    image: postgres:17-alpine
+    restart: always
     environment:
       POSTGRES_PASSWORD: postgres
     ports:

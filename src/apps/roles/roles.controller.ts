@@ -1,10 +1,9 @@
-import { Body, Controller, Get, Param,
-  Patch, Post, Query, Session } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query, Session } from "@nestjs/common";
 import { EditarRolDto } from "./dto/editar.rol";
 import { RolesService } from "./roles.service";
 import { CrearRolDto } from "./dto/crear-rol";
 
-@Controller("roles")
+@Controller({ path: "roles", version: "1" })
 export class RolesController {
   constructor (private readonly rolesService: RolesService) {}
 

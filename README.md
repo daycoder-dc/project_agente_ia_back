@@ -18,25 +18,42 @@ $ npm run prod
 ```
 
 ## Configuración para el servidor
-- **SERVER_PORT**: Puerto en el que se ejecuta el servidor.
-- **SERVER_CORS_ORIGIN**: Origen permitido para solicitudes CORS.
-- **SERVER_ENV**: Entorno de ejecución de la aplicación (`dev` para desarrollo, `pro` para producción).
+
+* **SERVER\_HOST**: Dirección del host donde corre el servidor.
+* **SERVER\_PORT**: Puerto en el que se ejecuta el servidor.
+* **SERVER\_CORS\_ORIGIN**: Origen permitido para solicitudes CORS.
+* **SERVER\_ENV**: Entorno de ejecución de la aplicación (`dev` para desarrollo, `pro` para producción).
 
 ## Configuración para el rate limiting
-- **RATE_SECONDS**: Intervalo de tiempo (en segundos) para la ventana de rate limiting.
-- **RATE_LIMIT**: Número máximo de peticiones permitidas en el intervalo definido.
+
+* **RATE\_SECONDS**: Intervalo de tiempo (en segundos) para la ventana de rate limiting.
+* **RATE\_LIMIT**: Número máximo de peticiones permitidas en el intervalo definido.
 
 ## Configuración de base de datos
-- **DATABASE_HOST**: Dirección del host de la base de datos.
-- **DATABASE_PORT**: Puerto de conexión a la base de datos.
-- **DATABASE_USERNAME**: Usuario con permisos de conexión a la base de datos.
-- **DATABASE_PASSWORD**: Contraseña del usuario de la base de datos.
-- **DATABASE_NAME**: Nombre de la base de datos a utilizar.
-- **DATABASE_LOG**: Habilita o deshabilita el registro de consultas SQL.
+
+* **DATABASE\_HOST**: Dirección del host de la base de datos.
+* **DATABASE\_PORT**: Puerto de conexión a la base de datos.
+* **DATABASE\_USERNAME**: Usuario con permisos de conexión a la base de datos.
+* **DATABASE\_PASSWORD**: Contraseña del usuario de la base de datos.
+* **DATABASE\_NAME**: Nombre de la base de datos a utilizar.
+* **DATABASE\_SYNC**: Sincroniza automáticamente el esquema con la base de datos (`true` / `false`).
 
 ## Configuración para JWT
-- **JWT_SECRET**: Clave secreta utilizada para firmar y verificar los tokens JWT.
-- **JWT_EXPIRES**: Tiempo de expiración de los tokens JWT.
+
+* **JWT\_SECRET**: Clave secreta utilizada para firmar y verificar los tokens JWT.
+* **JWT\_EXPIRES**: Tiempo de expiración de los tokens JWT.
+
+## Configuración para cookies
+
+* **COOKIE\_SECRET**: Clave secreta utilizada para firmar y validar cookies.
+
+## Configuración para sesión
+
+* **SESSION\_SECRET**: Clave secreta para la gestión de sesiones de usuario.
+
+## Configuración para CSRF
+
+* **CSRF\_SECRET**: Clave secreta utilizada para la protección contra ataques CSRF.
 
 ## License
 

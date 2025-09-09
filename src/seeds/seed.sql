@@ -30,7 +30,7 @@ insert into mod_administracion.usr_estados ("id", "nombre") values
 
 -- Datos para el modulo de menus
 insert into mod_administracion.men_tipos ("id", "nombre") values
-(1,'Menú'),
-(2,'Sub menú'),
+(1,'Módulo'),
+(2,'Submenú'),
 (3,'Vista'),
 (4,'Pestaña');

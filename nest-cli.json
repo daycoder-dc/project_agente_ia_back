@@ -7,9 +7,11 @@
     "builder":"swc",
     "plugins": [
       {
-        "name": "@nestjs/swagger",
+       "name": "@nestjs/swagger",
         "options": {
-          "introspectComments": true
+          "classValidatorShim": false,
+          "introspectComments": true,
+          "skipAutoHttpCode": true
         }
       }
     ]

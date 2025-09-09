@@ -1,68 +1,53 @@
-import { RelacionMenusService } from "./relacion-menus/relacion-menus.service";
 import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { MenRelacionesEntity } from "./entity/men_relaciones.entity";
 import { MenMenusEntity } from "./entity/men_menus.entity";
 import { EditarMenuDto } from "./dto/editar-menu";
 import { CrearMenuDto } from "./dto/crear-menu";
-import { MenuType } from "@type/menu-type";
+import { MenuType } from "./types/menu-type";
 import { DataSource } from "typeorm";
 
 @Injectable()
 export class MenusService {
   constructor (
     private readonly dts: DataSource,
-    private readonly relacionesService: RelacionMenusService
   ) {}
 
-  async getMenu() {
+  async structure() {
     try {
+      const items = new Array<MenuType>();
       const menus = await this.findAll();
-      const relaciones = await this.relacionesService.findAll();
-      const menuItems: MenuType[] = [];
+      const relaciones = await this.dts.getRepository(MenRelacionesEntity)
+      .findBy({ eliminado: false });
 
-      /** recorrer los menus principales */
-      {
-        menus.forEach(a => {
-          if (a.tipo_id == 1 /** Tipo Menu */) {
-            menuItems.push({
-              id: a.id,
-              label: a.nombre,
-              orden: a.orden,
-              icon: a.icono,
-              path: a.ruta,
-            });
-          }
-        });
+      const map = new Map<number, MenuType>(menus.map(it => [it.id, {
+        id: it.id,
+        label: it.nombre,
+        orden: it.orden,
+        visible: it.visible,
+        base: it.base,
+        icon: it.icono,
+        path: it.ruta,
+        items: []
+      }]));
 
-        menuItems.sort((a, b) => a.orden - b.orden);
+      for (const { padre_menu_id, hijo_menu_id } of relaciones) {
+        const padre = map.get(padre_menu_id);
+        const hijo = map.get(hijo_menu_id);
+
+        if (padre && hijo) {
+          padre.items?.push(hijo);
+        }
       }
 
-      /** recorrer los hijos recursivamente */
-      {
-        const submenus = (padre_id: number) => {
-          const hijos_id = relaciones.filter(a => a.padre_menu_id == padre_id);
-          const menus_hijos = menus.filter(a => hijos_id.some(b => b.hijo_menu_id == a.id));
-          const submenuItems: MenuType[] = [];
+      const hijos = new Set(relaciones.map(it => it.hijo_menu_id));
 
-          menus_hijos.forEach(a => {
-            submenuItems.push({
-              id: a.id,
-              label: a.nombre,
-              icon: a.icono,
-              orden: a.orden,
-              path: a.ruta,
-              items: submenus(a.id)
-            })
-          });
-
-          submenuItems.sort((a, b) => a.orden - b.orden);
-
-          return submenuItems;
-        };
-
-        menuItems.forEach(a => { a.items = submenus(a.id)  });
+      for (const item of map.values()) {
+        if (!hijos.has(item.id)) {
+          items.push(item);
+        }
       }
 
-      return menuItems;
+      return items;
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error al obtener el menu", {
         cause: error
@@ -98,17 +83,41 @@ export class MenusService {
     }
   }
 
-  async create(menu: CrearMenuDto) {
-    return this.dts.transaction((transaction) => {
+  async create(menu: CrearMenuDto[]) {
+    return this.dts.transaction(async (transaction) => {
+      const dt_res:Record<string, any>[] = [];
+
       try {
-        return transaction.save(MenMenusEntity, {
-          nombre: menu.nombre,
-          modulo_id: menu.modulo_id,
-          ruta: menu?.ruta,
-          icono: menu?.icono,
-          orden: menu.orden,
-          tipo_id: menu.tipo_id
-        });
+        const recursive_menu = async (items: CrearMenuDto[], res_items: Record<string, any>[], padre_id?: number) => {
+          for (const item of items) {
+            const item_n = await transaction.save(MenMenusEntity, {
+              nombre: item.nombre,
+              ruta: item.ruta,
+              icono: item.icono,
+              orden: item.orden,
+              tipo_id: item.tipo_id,
+              visible: item.visible,
+              base: item.base
+            });
+
+            const res_item = { ...item_n, items: [] };
+            res_items.push(res_item);
+
+            if (padre_id) {
+              await transaction.save(MenRelacionesEntity, {
+                padre_menu_id: padre_id,
+                hijo_menu_id: item_n.id
+              });
+            }
+
+            if (item.submenus && item.submenus.length > 0) {
+              await recursive_menu(item.submenus, res_item.items, item_n.id);
+            }
+          }
+        }
+
+        await recursive_menu(menu, dt_res);
+        return dt_res;
       } catch (error) {
         throw new InternalServerErrorException("Ocurrio un error al insertar el menú", {
           cause: error
@@ -140,11 +149,12 @@ export class MenusService {
           id: id
         }, {
           nombre: menu.nombre,
-          modulo_id: menu.modulo_id,
           ruta: menu.ruta,
           icono: menu.icono,
           orden: menu.orden,
           tipo_id: menu.tipo_id,
+          visible: menu.visible,
+          base: menu.base,
           eliminado: menu.eliminado
         });
       } catch (error) {
