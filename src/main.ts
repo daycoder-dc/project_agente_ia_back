@@ -2,6 +2,7 @@ import { ConsoleLogger, Logger, ValidationPipe, VersioningType } from '@nestjs/c
 import { HttpExceptionFilter } from '@config/exception-filter/http-exception.filter';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { createStream } from 'rotating-file-stream';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from '@app/app.module';
 import { NestFactory } from '@nestjs/core';
@@ -58,9 +59,13 @@ async function bootstrap() {
     type: VersioningType.URI
   });
 
-  if (env == "dev") {
-    app.use(morgan("dev"));
-  }
+  app.use(morgan("common", {
+    stream: createStream("httplogs.log", {
+      interval: "1d",
+      path: process.cwd(),
+      initialRotation: true
+    })
+  }));
 
   app.useGlobalFilters(new HttpExceptionFilter());
 

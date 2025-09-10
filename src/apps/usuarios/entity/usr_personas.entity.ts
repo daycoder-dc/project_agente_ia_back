@@ -1,5 +1,7 @@
-import { Column, Entity, JoinColumn, OneToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, OneToOne, PrimaryGeneratedColumn } from "typeorm";
+import type { RpRolesEntity } from "@app/roles/entity/rp_roles.entity";
 import { UsrUsuariosEntity } from "./usr_usuarios.entity";
+import { UsrSexoEntity } from "../sexo-usuario/entity/usr_sexo.entity";
 
 @Entity({ schema: "mod_administracion", name: "usr_personas" })
 export class UsrPersonasEntity {
@@ -9,32 +11,26 @@ export class UsrPersonasEntity {
   @Column({ type: "int4", nullable: false })
   usuario_id: number;
 
-  @Column({ type: "bool", nullable: true })
-  acepta_terminos: boolean;
+  @Column({ type: "varchar", nullable: false })
+  nombres: string;
 
-  @Column({ type: "timestamptz", nullable: true })
-  fecha_verificacion: string;
+  @Column({ type: "varchar", nullable: false })
+  apellidos: string;
 
-  @Column({ type: "int4", nullable: true, default: 0 })
-  intentos_fallidos: number;
+  @Column({ type: "varchar", nullable: false })
+  identificacion: string;
 
-  @Column({ type: "timestamptz", nullable: true })
-  fecha_bloqueo: string;
+  @Column({ type: "varchar", nullable: false })
+  correo: string;
 
-  @Column({ type: "timestamptz", nullable: true })
-  fecha_sesion: string;
+  @Column({ type: "int4", nullable: false })
+  rol_id: number;
 
-  @Column({ type: "inet", nullable: true })
-  ip_sesion: string;
+  @Column({ type: "int4", nullable: false })
+  proyecto_id: number;
 
-  @Column({ type: "bool", nullable: true, default: false })
-  es_admin: boolean;
-
-  @Column({ type: "bool", nullable: true, default: false })
-  es_system: boolean;
-
-  @Column({ type: "bool", nullable: true, default: false })
-  tiene_dfa: boolean;
+  @Column({ type: "int4", nullable: true })
+  sexo_id: number;
 
   @Column({ type: "bool", nullable: true, default: false })
   eliminado: boolean;
@@ -54,4 +50,12 @@ export class UsrPersonasEntity {
   @OneToOne(() => UsrUsuariosEntity)
   @JoinColumn({ name: "usuario_id" })
   usuario: UsrUsuariosEntity;
+
+  @ManyToOne("RpRolesEntity", (rol: RpRolesEntity) => rol.id)
+  @JoinColumn({ name: "rol_id" })
+  rol: RpRolesEntity;
+
+  @ManyToOne(() => UsrSexoEntity)
+  @JoinColumn({ name: "sexo_id" })
+  sexo: UsrSexoEntity;
 }

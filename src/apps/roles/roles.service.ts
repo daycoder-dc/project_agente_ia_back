@@ -110,7 +110,9 @@ export class RolesService {
             id: id
           });
       } catch (error) {
-        throw new InternalServerErrorException(`Ocurrio un error al consultar el rol ${rol.nombre}`);
+        throw new InternalServerErrorException(`Ocurrio un error al consultar el rol ${rol.nombre}`,{
+          cause: error
+        });
       }
     }
 
@@ -122,9 +124,7 @@ export class RolesService {
       try {
         const fecha = new Date();
 
-        await transaction.update(RpRolesEntity, {
-          id: id
-        }, {
+        const dt_rol = {
           nombre: rol.nombre,
           descripcion: rol.descripcion,
           es_admin: rol.es_admin,
@@ -132,22 +132,41 @@ export class RolesService {
           eliminado: rol.eliminado,
           editado_por: session.usuario.id,
           fecha_editado: fecha.toISOString()
-        });
+        };
+
+        if (Object.values(dt_rol).some(it => it != undefined)) {
+          await transaction.update(RpRolesEntity, {
+            id: id
+          }, dt_rol);
+        }
 
         if (rol.permisos) {
           for (const permiso of rol.permisos) {
-            const data = {
-              menu_id: permiso.menu_id,
-              p_ver: permiso.p_ver,
-              p_crear: permiso.p_crear,
-              p_editar: permiso.p_editar,
-              p_eliminar: permiso.p_eliminar
-            };
-
             if (permiso.id > 0) {
-              await transaction.update(RpPermisosEntity, { id: permiso.id }, data);
+              const dt_permiso = {
+                menu_id: permiso?.menu_id,
+                p_ver: permiso?.p_ver,
+                p_crear: permiso?.p_crear,
+                p_editar: permiso?.p_editar,
+                p_eliminar: permiso?.p_eliminar
+              };
+
+              if (Object.values(dt_permiso).some(it => it != undefined)) {
+                await transaction.update(RpPermisosEntity, { id: permiso.id }, dt_permiso);
+              }
             } else {
-              await transaction.save(RpPermisosEntity, { rol_id: id, ...data });
+              const dt_permiso = {
+                menu_id: permiso?.menu_id,
+                p_ver: permiso?.p_ver,
+                p_crear: permiso?.p_crear,
+                p_editar: permiso?.p_editar,
+                p_eliminar: permiso?.p_eliminar
+              };
+              if (dt_permiso?.menu_id != undefined) {
+                await transaction.save(RpPermisosEntity, { rol_id: id, ...dt_permiso });
+              } else {
+                throw new BadRequestException(`Datos del permiso incompleto`);
+              }
             }
           }
         }

@@ -9,6 +9,7 @@ import { MenusService } from "./menus.service";
 export class MenusController {
   constructor (private readonly menusService: MenusService) {}
 
+  @ApiExcludeEndpoint()
   @Get("structure")
   async structure() {
     return this.menusService.structure();

@@ -1,77 +1,50 @@
-import { IsBoolean, IsDateString, IsEmail, IsInt,
-IsNotEmpty, IsOptional,IsString, ValidateNested } from "class-validator";
+import { IsEmail, IsInt, IsNotEmpty,IsNumberString, IsString, MaxLength} from "class-validator";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { Type } from "class-transformer";
-
-@ApiSchema({ name: "CrearDetalleRequest" })
-export class CrearDetallesUsuarioDto {
-  @ApiProperty()
-  @IsOptional()
-  @IsBoolean()
-  acpeta_terminos: boolean;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsDateString()
-  fecha_verificacion: string;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsInt()
-  intentos_fallidos: number;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsDateString()
-  fecha_bloqueo: string;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsDateString()
-  fecha_sesion: string;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsString()
-  ip_sesion: string;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsBoolean()
-  es_admin: boolean;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsBoolean()
-  es_system: boolean;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsBoolean()
-  tiene_dfa: boolean;
-}
 
 @ApiSchema({ name: "CrearUsuarioRequest" })
 export class CrearUsuarioDto {
   @ApiProperty()
   @IsNotEmpty()
   @IsString()
-  @IsEmail()
-  correo: string;
+  @MaxLength(250)
+  nombres: string;
 
   @ApiProperty()
   @IsNotEmpty()
   @IsString()
-  password: string;
+  @MaxLength(250)
+  apellidos: string;
 
   @ApiProperty()
-  @IsOptional()
+  @IsNotEmpty()
+  @IsNumberString()
+  @MaxLength(250)
+  identificacion: string;
+
+  @ApiProperty()
+  @IsNotEmpty()
+  @IsString()
+  @IsEmail()
+  @MaxLength(250)
+  correo: string;
+
+  @ApiProperty()
+  @IsNotEmpty()
+  @IsInt()
+  rol_id: number;
+
+  @ApiProperty()
+  @IsNotEmpty()
+  @IsInt()
+  proyecto_id: number;
+
+  @ApiProperty({ default: 1 })
+  @IsNotEmpty()
   @IsInt()
   estado_id: number;
 
-  @ApiProperty({ type: () => CrearDetallesUsuarioDto })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => CrearDetallesUsuarioDto)
-  detalles: CrearDetallesUsuarioDto;
+  @ApiProperty()
+  @IsNotEmpty()
+  @IsInt()
+  sexo_id: number;
 }
