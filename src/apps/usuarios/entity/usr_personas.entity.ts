@@ -2,6 +2,7 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToOne, PrimaryGeneratedColumn
 import type { RpRolesEntity } from "@app/roles/entity/rp_roles.entity";
 import { UsrUsuariosEntity } from "./usr_usuarios.entity";
 import { UsrSexoEntity } from "../sexo-usuario/entity/usr_sexo.entity";
+import { PryProyectosEntity } from "@app/proyectos/entity/pry_proyectos.entity";
 
 @Entity({ schema: "mod_administracion", name: "usr_personas" })
 export class UsrPersonasEntity {
@@ -54,6 +55,10 @@ export class UsrPersonasEntity {
   @ManyToOne("RpRolesEntity", (rol: RpRolesEntity) => rol.id)
   @JoinColumn({ name: "rol_id" })
   rol: RpRolesEntity;
+
+  @ManyToOne("PryProyectosEntity", (pry:PryProyectosEntity) => pry.id)
+  @JoinColumn({ name: "proyecto_id" })
+  proyecto: PryProyectosEntity;
 
   @ManyToOne(() => UsrSexoEntity)
   @JoinColumn({ name: "sexo_id" })

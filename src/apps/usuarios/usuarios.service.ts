@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { UsrUsuariosEntity } from "./entity/usr_usuarios.entity";
 import { UsrPersonasEntity } from "./entity/usr_personas.entity";
+import { EmailsService } from "@config/emails/emails.service";
 import { EditarUsuarioDto } from "./dto/editar-usuario.dto";
 import { CrearUsuarioDto } from "./dto/crear-usuario.dto";
 import { DataSource } from "typeorm";
@@ -8,26 +9,47 @@ import bcryt from "bcrypt";
 
 @Injectable()
 export class UsuariosService {
-  constructor(private readonly dts: DataSource) {}
+  constructor(
+    private readonly dts: DataSource,
+    private readonly emailService: EmailsService
+  ) { }
 
   async findAll() {
     try {
       return await this.dts.getRepository(UsrUsuariosEntity)
         .createQueryBuilder("u")
+        .leftJoinAndSelect("u.persona", "pr")
+        .leftJoinAndSelect("pr.rol", "rl")
+        .leftJoinAndSelect("pr.proyecto", "py")
+        .leftJoinAndSelect("u.estado", "es")
         .select([
-          "u.id", "u.estado_id", "u.username", "u.actualiza_password",
-          "u.actualiza_usuario", "u.habilitado", "u.eliminado", "u.fecha_sistema",
-          "p.id", "p.nombres", "p.apellidos", "p.identificacion", "p.correo",
-          "p.rol_id", "p.proyecto_id", "p.editado_por", "p.fecha_editado", "p.sexo_id"
+          "u.id", "u.username", "u.actualiza_password", "u.actualiza_usuario",
+          "u.habilitado", "u.eliminado", "u.fecha_sistema"
         ])
-        .leftJoinAndSelect("u.persona", "p", "p.eliminado = :eliminado", {
-          eliminado: false
-        })
+        .addSelect([
+          "pr.id", "pr.nombres", "pr.apellidos", "pr.identificacion",
+          "pr.correo", "pr.editado_por", "pr.fecha_editado", "pr.sexo_id"
+        ])
+        .addSelect(["rl.id", "rl.nombre"])
+        .addSelect(["py.id", "py.nombre"])
+        .addSelect(["es.id", "es.nombre"])
         .where("u.eliminado = :eliminado", {
           eliminado: false
         })
+        .andWhere( "pr.eliminado = :eliminado", {
+          eliminado: false
+        })
+        .andWhere("rl.eliminado = :eliminado and rl.habilitado = :habilitado", {
+          eliminado: false,
+          habilitado: true,
+        })
+        .andWhere("py.eliminado = :eliminado and py.habilitado = :habilitado", {
+          eliminado: false,
+          habilitado: true
+        })
         .getMany()
     } catch (error) {
+      console.error(error);
       throw new InternalServerErrorException("Ocurrio un error en la consulta de usuarios", {
         cause: error
       });
@@ -38,18 +60,35 @@ export class UsuariosService {
     try {
       return await this.dts.getRepository(UsrUsuariosEntity)
         .createQueryBuilder("u")
+        .leftJoinAndSelect("u.persona", "pr")
+        .leftJoinAndSelect("pr.rol", "rl")
+        .leftJoinAndSelect("pr.proyecto", "py")
+        .leftJoinAndSelect("u.estado", "es")
         .select([
-          "u.id", "u.estado_id", "u.username", "u.actualiza_password",
-          "u.actualiza_usuario", "u.habilitado", "u.eliminado", "u.fecha_sistema",
-          "p.id", "p.nombres", "p.apellidos", "p.identificacion", "p.correo",
-          "p.rol_id", "p.proyecto_id", "p.editado_por", "p.fecha_editado", "p.sexo_id"
+          "u.id", "u.username", "u.actualiza_password", "u.actualiza_usuario",
+          "u.habilitado", "u.eliminado", "u.fecha_sistema"
         ])
-        .leftJoinAndSelect("u.persona", "p", "p.eliminado = :eliminado", {
-          eliminado: false
-        })
+        .addSelect([
+          "pr.id", "pr.nombres", "pr.apellidos", "pr.identificacion",
+          "pr.correo", "pr.editado_por", "pr.fecha_editado", "pr.sexo_id"
+        ])
+        .addSelect(["rl.id", "rl.nombre"])
+        .addSelect(["py.id", "py.nombre"])
+        .addSelect(["es.id", "es.nombre"])
         .where("u.eliminado = :eliminado and u.id = :id", {
           eliminado: false,
           id: id
+        })
+        .andWhere( "pr.eliminado = :eliminado", {
+          eliminado: false
+        })
+        .andWhere("rl.eliminado = :eliminado and rl.habilitado = :habilitado", {
+          eliminado: false,
+          habilitado: true,
+        })
+        .andWhere("py.eliminado = :eliminado and py.habilitado = :habilitado", {
+          eliminado: false,
+          habilitado: true
         })
         .getOne();
     } catch (error) {
@@ -60,7 +99,7 @@ export class UsuariosService {
   }
 
   async create(usuario: CrearUsuarioDto, session: Record<string, any>) {
-    return this.dts.transaction(async (transaction) => {
+    try {
       const nombres = usuario.nombres.split(" ");
       const apellidos = usuario.apellidos.split(" ");
 
@@ -87,9 +126,9 @@ export class UsuariosService {
         username = `${username}${count + 1}`;
       }
 
-      try {
+      await this.dts.transaction(async (transaction) => {
         const usr_usuario = await transaction.save(UsrUsuariosEntity, {
-          estado_id: usuario.estado_id,
+          estado_id: 1, // Activo
           username: username,
           password: bcryt.hashSync(usuario.identificacion, 10),
         });
@@ -105,16 +144,16 @@ export class UsuariosService {
           sexo_id: usuario.sexo_id,
           creado_por: session.usuario?.id
         });
+      });
 
-        return {
-          message: "¡Usuario creado exitosamente!"
-        }
-      } catch (error) {
-        throw new InternalServerErrorException("Ocurrio un error al guardar el usuario", {
-          cause: error
-        });
+      return {
+        message: "¡Usuario creado exitosamente!"
       }
-    });
+    } catch (error) {
+      throw new InternalServerErrorException("Ocurrio un error al guardar el usuario", {
+        cause: error
+      });
+    }
   }
 
   async update(usuario: EditarUsuarioDto, id: number, session: Record<string, any>) {
@@ -180,5 +219,21 @@ export class UsuariosService {
         })
       }
     });
+  }
+
+  async testEmail() {
+    try {
+      const response = await this.emailService.sendMail({
+        to: "cdairo2204@gmail.com",
+        subject: "Hello ✔️",
+        text: "Hola mundo!"
+      });
+
+      return response;
+    } catch (error) {
+      throw new InternalServerErrorException("Error al enviar el correo", {
+        cause: error
+      });
+    }
   }
 }

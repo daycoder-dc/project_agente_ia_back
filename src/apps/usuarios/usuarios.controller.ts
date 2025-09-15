@@ -27,4 +27,9 @@ export class UsuariosController {
   async update(@Body() usuario: EditarUsuarioDto, @Query("id") id: number, @Session() session: Record<string, any>) {
     return this.usuariosService.update(usuario, id, session);
   }
+
+  @Get("test-email")
+  async testEMail() {
+    return this.usuariosService.testEmail();
+  }
 }

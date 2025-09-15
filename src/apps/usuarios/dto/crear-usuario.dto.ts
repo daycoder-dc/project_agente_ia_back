@@ -1,4 +1,5 @@
-import { IsEmail, IsInt, IsNotEmpty,IsNumberString, IsString, MaxLength} from "class-validator";
+import { IsEmail, IsInt, IsNotEmpty,IsNumberString,
+  IsOptional, IsString, MaxLength} from "class-validator";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
 @ApiSchema({ name: "CrearUsuarioRequest" })
@@ -37,11 +38,6 @@ export class CrearUsuarioDto {
   @IsNotEmpty()
   @IsInt()
   proyecto_id: number;
-
-  @ApiProperty({ default: 1 })
-  @IsNotEmpty()
-  @IsInt()
-  estado_id: number;
 
   @ApiProperty()
   @IsNotEmpty()
