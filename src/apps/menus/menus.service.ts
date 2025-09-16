@@ -145,18 +145,26 @@ export class MenusService {
 
     return this.dts.transaction(async (transaction) => {
       try {
-        return transaction.update(MenMenusEntity, {
-          id: id
-        }, {
-          nombre: menu.nombre,
-          ruta: menu.ruta,
-          icono: menu.icono,
-          orden: menu.orden,
-          tipo_id: menu.tipo_id,
-          visible: menu.visible,
-          base: menu.base,
-          eliminado: menu.eliminado
-        });
+        const dt_menu = {
+          nombre: menu?.nombre,
+          ruta: menu?.ruta,
+          icono: menu?.icono,
+          orden: menu?.orden,
+          tipo_id: menu?.tipo_id,
+          visible: menu?.visible,
+          base: menu?.base,
+          eliminado: menu?.eliminado
+        };
+
+        if (Object.values(dt_menu).some(it => it != undefined)) {
+          await transaction.update(MenMenusEntity, {
+            id: id
+          }, dt_menu);
+        }
+
+        return {
+          message: "¡Menú editado exitosamente!"
+        }
       } catch (error) {
         throw new InternalServerErrorException("Ocurrio un error al editar el menú");
       }

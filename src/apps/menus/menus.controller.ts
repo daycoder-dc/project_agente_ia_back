@@ -9,6 +9,7 @@ import { MenusService } from "./menus.service";
 export class MenusController {
   constructor (private readonly menusService: MenusService) {}
 
+  @ApiExcludeEndpoint()
   @Get("structure")
   async structure() {
     return this.menusService.structure();
@@ -20,7 +21,7 @@ export class MenusController {
     return this.menusService.findAll();
   }
 
-  @Get("find:id")
+  @Get("find/:id")
   async findOne(@Param("id") id: number) {
     return this.menusService.findOne(id);
   }

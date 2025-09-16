@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString } from "class-validator";
+import { IsNotEmpty, IsString, MaxLength } from "class-validator";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
 @ApiSchema({ name: "AuthRequest" })
@@ -6,8 +6,8 @@ export class AuthDto {
   @ApiProperty()
   @IsNotEmpty()
   @IsString()
-  @IsEmail()
-  correo: string;
+  @MaxLength(30)
+  username: string;
 
   @ApiProperty()
   @IsNotEmpty()

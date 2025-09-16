@@ -1,6 +1,6 @@
 import { UbicacionesModule } from './ubicaciones/ubicaciones.module';
 import { JwtStrategy } from '@config/jwt-strategy/jwt-strategy';
-import { EmpEmpresasModule } from './empresas/empresas.module';
+import { ProyectosModule } from './proyectos/proyectos.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { JwtAuthGaurd } from 'src/guards/jwt-auth.guard';
 import { ConfigsModule } from '@config/configs.module';
@@ -16,10 +16,10 @@ import { Module } from '@nestjs/common';
     ConfigsModule,
     UbicacionesModule,
     UsuariosModule,
-    EmpEmpresasModule,
     MenMenusModule,
     RolesModule,
-    AuthModule
+    AuthModule,
+    ProyectosModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

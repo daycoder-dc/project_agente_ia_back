@@ -6,40 +6,40 @@ export class EditarMenuDto {
   @ApiProperty()
   @IsOptional()
   @IsString()
-  nombre: string;
+  nombre?: string;
 
   @ApiProperty()
   @IsOptional()
   @IsString()
-  ruta: string;
+  ruta?: string;
 
   @ApiProperty()
   @IsOptional()
   @IsString()
-  icono: string;
+  icono?: string;
 
   @ApiProperty()
   @IsOptional()
   @IsInt()
-  orden: number;
+  orden?: number;
 
   @ApiProperty()
   @IsOptional()
   @IsInt()
-  tipo_id: number;
+  tipo_id?: number;
 
   @ApiProperty({ default: true })
   @IsOptional()
   @IsBoolean()
-  visible: boolean;
+  visible?: boolean;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  base: boolean;
+  base?: boolean;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  eliminado: boolean;
+  eliminado?: boolean;
 }

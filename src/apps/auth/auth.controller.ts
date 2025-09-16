@@ -16,12 +16,18 @@ export class AuthController {
 
   @Public()
   @Post("log-in")
-  async findOne(@Body() auth: AuthDto, @Res({ passthrough: true }) res: Response, @Session() session:Record<string, any>) {
-    return this.authService.findOne(auth, res, session);
+  async login(@Body() auth: AuthDto, @Res({ passthrough: true }) res: Response, @Session() session:Record<string, any>) {
+    return this.authService.login(auth, res, session);
   }
 
   @Get("log-out")
-  async close(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
-    return this.authService.close(res, req);
+  async logout(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
+    return this.authService.logout(res, req);
+  }
+
+  @ApiExcludeEndpoint()
+  @Get("get-user-info")
+  async getUserInfo(@Session() session: Record<string, any>) {
+    return this.authService.getUserInfo(session);
   }
 }

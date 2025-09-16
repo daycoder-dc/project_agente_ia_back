@@ -1,5 +1,5 @@
-import { IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional,
-  IsString, ValidateNested } from "class-validator";
+import { IsArray, IsBoolean, IsInt, IsNotEmpty,
+IsOptional,IsString, ValidateNested } from "class-validator";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 
@@ -13,27 +13,27 @@ export class EditarPermisoDto {
   @ApiProperty()
   @IsOptional()
   @IsInt()
-  menu_id: number;
+  menu_id?: number;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  p_ver: boolean;
+  p_ver?: boolean;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  p_crear: boolean;
+  p_crear?: boolean;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  p_editar: boolean;
+  p_editar?: boolean;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  p_eliminar: boolean;
+  p_eliminar?: boolean;
 }
 
 @ApiSchema({ name: "EditarRolRequest" })
@@ -41,32 +41,32 @@ export class EditarRolDto {
   @ApiProperty()
   @IsOptional()
   @IsString()
-  nombre: string;
+  nombre?: string;
 
   @ApiProperty()
   @IsOptional()
   @IsString()
-  descripcion: string;
+  descripcion?: string;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  es_admin: boolean;
+  es_admin?: boolean;
 
   @ApiProperty({ default: true })
   @IsOptional()
   @IsBoolean()
-  habilitado: boolean;
+  habilitado?: boolean;
 
   @ApiProperty({ default: false })
   @IsOptional()
   @IsBoolean()
-  eliminado: boolean;
+  eliminado?: boolean;
 
   @ApiProperty({ type: [EditarPermisoDto]})
   @IsOptional()
   @IsArray()
   @ValidateNested()
   @Type(() => EditarPermisoDto)
-  permisos: EditarPermisoDto[];
+  permisos?: EditarPermisoDto[];
 }
