@@ -1,17 +1,19 @@
 import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { UsrUsuariosEntity } from "./entity/usr_usuarios.entity";
 import { UsrPersonasEntity } from "./entity/usr_personas.entity";
-import { EmailsService } from "@config/emails/emails.service";
+import { EmailsService } from "src/shared/emails/emails.service";
 import { EditarUsuarioDto } from "./dto/editar-usuario.dto";
+import { OdataService } from "@shared/odata/odata.service";
 import { CrearUsuarioDto } from "./dto/crear-usuario.dto";
-import { DataSource } from "typeorm";
+import { DataSource, QueryFailedError } from "typeorm";
 import bcryt from "bcrypt";
 
 @Injectable()
 export class UsuariosService {
   constructor(
     private readonly dts: DataSource,
-    private readonly emailService: EmailsService
+    private readonly emailService: EmailsService,
+    private readonly odataService: OdataService
   ) { }
 
   async findAll() {
@@ -33,12 +35,8 @@ export class UsuariosService {
         .addSelect(["rl.id", "rl.nombre"])
         .addSelect(["py.id", "py.nombre"])
         .addSelect(["es.id", "es.nombre"])
-        .where("u.eliminado = :eliminado", {
-          eliminado: false
-        })
-        .andWhere( "pr.eliminado = :eliminado", {
-          eliminado: false
-        })
+        .where("u.eliminado = :eliminado", { eliminado: false })
+        .andWhere( "pr.eliminado = :eliminado", { eliminado: false })
         .andWhere("rl.eliminado = :eliminado and rl.habilitado = :habilitado", {
           eliminado: false,
           habilitado: true,
@@ -56,41 +54,36 @@ export class UsuariosService {
     }
   }
 
-  async finOne(id: number) {
+  async findOne(filter: string) {
     try {
-      return await this.dts.getRepository(UsrUsuariosEntity)
-        .createQueryBuilder("u")
-        .leftJoinAndSelect("u.persona", "pr")
-        .leftJoinAndSelect("pr.rol", "rl")
-        .leftJoinAndSelect("pr.proyecto", "py")
-        .leftJoinAndSelect("u.estado", "es")
+      const query = this.dts.getRepository(UsrUsuariosEntity)
+        .createQueryBuilder("usuario")
+        .leftJoinAndSelect("usuario.persona", "persona")
+        .leftJoinAndSelect("persona.rol", "rol")
+        .leftJoinAndSelect("persona.proyecto", "proyecto")
+        .leftJoinAndSelect("usuario.estado", "estado")
         .select([
-          "u.id", "u.username", "u.actualiza_password", "u.actualiza_usuario",
-          "u.habilitado", "u.eliminado", "u.fecha_sistema"
+          "usuario.id", "usuario.username", "usuario.actualiza_password", "usuario.actualiza_usuario",
+          "usuario.habilitado", "usuario.eliminado", "usuario.fecha_sistema"
         ])
         .addSelect([
-          "pr.id", "pr.nombres", "pr.apellidos", "pr.identificacion",
-          "pr.correo", "pr.editado_por", "pr.fecha_editado", "pr.sexo_id"
+          "persona.id", "persona.nombres", "persona.apellidos", "persona.identificacion",
+          "persona.correo", "persona.editado_por", "persona.fecha_editado", "persona.sexo_id"
         ])
-        .addSelect(["rl.id", "rl.nombre"])
-        .addSelect(["py.id", "py.nombre"])
-        .addSelect(["es.id", "es.nombre"])
-        .where("u.eliminado = :eliminado and u.id = :id", {
-          eliminado: false,
-          id: id
-        })
-        .andWhere( "pr.eliminado = :eliminado", {
-          eliminado: false
-        })
-        .andWhere("rl.eliminado = :eliminado and rl.habilitado = :habilitado", {
+        .addSelect(["rol.id", "rol.nombre"])
+        .addSelect(["proyecto.id", "proyecto.nombre"])
+        .addSelect(["estado.id", "estado.nombre"])
+        .andWhere( "persona.eliminado = :eliminado", { eliminado: false })
+        .andWhere("rol.eliminado = :eliminado and rol.habilitado = :habilitado", {
           eliminado: false,
           habilitado: true,
         })
-        .andWhere("py.eliminado = :eliminado and py.habilitado = :habilitado", {
+        .andWhere("proyecto.eliminado = :eliminado and proyecto.habilitado = :habilitado", {
           eliminado: false,
           habilitado: true
-        })
-        .getOne();
+        });
+
+        return this.odataService.parseQuery(query, filter).getOne();
     } catch (error) {
       throw new InternalServerErrorException("Error al consultar el usuario", {
         cause: error
@@ -197,6 +190,7 @@ export class UsuariosService {
           identificacion: usuario?.identificacion,
           rol_id: usuario?.rol_id,
           proyecto_id: usuario?.proyecto_id,
+          correo: usuario?.correo,
           sexo_id: usuario?.sexo_id,
           eliminado: usuario?.eliminado,
           editado_por: session.usuario?.id,
@@ -219,21 +213,5 @@ export class UsuariosService {
         })
       }
     });
-  }
-
-  async testEmail() {
-    try {
-      const response = await this.emailService.sendMail({
-        to: "cdairo2204@gmail.com",
-        subject: "Hello ✔️",
-        text: "Hola mundo!"
-      });
-
-      return response;
-    } catch (error) {
-      throw new InternalServerErrorException("Error al enviar el correo", {
-        cause: error
-      });
-    }
   }
 }

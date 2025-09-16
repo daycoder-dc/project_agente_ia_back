@@ -1,7 +1,7 @@
 import { UsrUsuariosEntity } from "@app/usuarios/entity/usr_usuarios.entity";
 import { UsuariosService } from "@app/usuarios/usuarios.service";
 import { AuthDto } from "./dto/auth-usuario.dto";
-import { HttpStatus, Injectable, InternalServerErrorException,
+import { ForbiddenException, HttpStatus, Injectable, InternalServerErrorException,
   UnauthorizedException } from "@nestjs/common";
 import { Request, Response } from "express";
 import { JwtService } from "@nestjs/jwt";
@@ -40,6 +40,10 @@ export class AuthService {
 
     if (usuario == null) {
       throw new UnauthorizedException("El usuario es incorrecto");
+    }
+
+    if (usuario.habilitado == false) {
+      throw new ForbiddenException("Usuario inactivo");
     }
 
     const isMatch = await bcryt.compare(auth.password, usuario.password);
@@ -89,6 +93,7 @@ export class AuthService {
   }
 
   async getUserInfo(session: Record<string, any>) {
-    return await this.usuarioService.finOne(session.usuario.id);
+    const filter = `$.id eq ${session.usuario.id} and $.habilitado eq 'true'`
+    return await this.usuarioService.findOne(filter);
   }
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Session } from "@nestjs/common";
+import { Body, Controller, Get, Patch, Post, Query, Session } from "@nestjs/common";
 import { EditarRolDto } from "./dto/editar.rol";
 import { RolesService } from "./roles.service";
 import { CrearRolDto } from "./dto/crear-rol";
@@ -12,9 +12,9 @@ export class RolesController {
     return this.rolesService.findAll();
   }
 
-  @Get("find/:id")
-  async findOne(@Param("id") id: number) {
-    return this.rolesService.findOne(id);
+  @Get("find")
+  async findOne(@Query("filter") filter: string) {
+    return this.rolesService.findOne(filter);
   }
 
   @Post("create")
