@@ -3,7 +3,7 @@ export default () => ({
   port: parseInt(process.env.SERVER_PORT || "3000", 10),
   env: process.env.SERVER_ENV || 'dev',
   cors: {
-    origin: process.env.SERVER_CORS_ORIGIN || '*'
+    origin: process.env.SERVER_CORS_ORIGIN || 'http://localhost:4200'
   },
   rate: {
     seconds: parseInt(process.env.RATE_SECONDS || "60", 10),
@@ -29,5 +29,14 @@ export default () => ({
   },
   csrf: {
     secret: process.env.CSRF_SECRET || "S3gur1d4d?"
+  },
+  smtp: {
+    host: process.env.SMTP_HOST || "smtp-mail.outlook.com",
+    port: parseInt(process.env.SMTP_PORT || "587", 10),
+    secure: JSON.parse(process.env.SMTP_SECURE || "false"),
+    auth: {
+      user: process.env.SMTP_USER || "",
+      pass: process.env.SMTP_PASS || ""
+    }
   }
 });

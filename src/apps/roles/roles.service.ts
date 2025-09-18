@@ -32,10 +32,9 @@ export class RolesService {
     try {
       const query = this.dts.getRepository(RpRolesEntity)
         .createQueryBuilder("rol")
-        .leftJoinAndSelect("rol.permisos", "permisos", "permisos.eliminado = :eliminado", {
-          eliminado: false
-        })
-        .where("rol.eliminado = false");
+        .leftJoinAndSelect("rol.permisos", "permisos")
+        .where("rol.eliminado = false")
+        .andWhere("permisos.eliminado = false");
 
         return this.odataService.parseQuery(query, filter).getOne();
     } catch (error) {

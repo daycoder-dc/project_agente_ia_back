@@ -12,7 +12,7 @@ export class MenusService {
     private readonly dts: DataSource,
   ) {}
 
-  async structure() {
+  async access(session:Record<string, any>) {
     try {
       const items = new Array<MenuType>();
       const menus = await this.findAll();

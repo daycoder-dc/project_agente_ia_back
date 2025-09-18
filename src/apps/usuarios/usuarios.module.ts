@@ -5,6 +5,7 @@ import { UsrUsuariosEntity } from "./entity/usr_usuarios.entity";
 import { EmailsModule } from "src/shared/emails/emails.module";
 import { UsuariosController } from "./usuarios.controller";
 import { OdataModule } from "@shared/odata/odata.module";
+import { ConfigsModule } from "@config/configs.module";
 import { UsuariosService } from "./usuarios.service";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { Module } from "@nestjs/common";
@@ -18,7 +19,8 @@ import { Module } from "@nestjs/common";
       UsrPersonasEntity,
       UsrUsuariosEntity
     ]),
-    OdataModule
+    OdataModule,
+    ConfigsModule,
   ],
   controllers: [ UsuariosController ],
   providers: [ UsuariosService ],

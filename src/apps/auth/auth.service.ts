@@ -93,7 +93,7 @@ export class AuthService {
   }
 
   async getUserInfo(session: Record<string, any>) {
-    const filter = `$.id eq ${session.usuario.id} and $.habilitado eq 'true'`
-    return await this.usuarioService.findOne(filter);
+    const filter = `$.id eq ${session.usuario.id} and $.habilitado eq true`;
+    return await this.usuarioService.findOne({ filter });
   }
 }
