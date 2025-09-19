@@ -1,5 +1,4 @@
-import { IsEmail, IsInt, IsNotEmpty,IsNumberString,
-  IsOptional, IsString, MaxLength} from "class-validator";
+import { IsEmail, IsInt, IsNotEmpty,IsNumberString, IsString, MaxLength} from "class-validator";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
 @ApiSchema({ name: "CrearUsuarioRequest" })

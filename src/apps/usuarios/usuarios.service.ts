@@ -1,9 +1,12 @@
-import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { UsrUsuariosEntity } from "./entity/usr_usuarios.entity";
 import { UsrPersonasEntity } from "./entity/usr_personas.entity";
-import { EmailsService } from "@config/emails/emails.service";
+import { EmailsService } from "src/shared/emails/emails.service";
 import { EditarUsuarioDto } from "./dto/editar-usuario.dto";
+import { OdataService } from "@shared/odata/odata.service";
 import { CrearUsuarioDto } from "./dto/crear-usuario.dto";
+import { ConfigService } from "@nestjs/config";
+import { ODataQueryDto } from "@shared/odata";
 import { DataSource } from "typeorm";
 import bcryt from "bcrypt";
 
@@ -11,7 +14,9 @@ import bcryt from "bcrypt";
 export class UsuariosService {
   constructor(
     private readonly dts: DataSource,
-    private readonly emailService: EmailsService
+    private readonly emailService: EmailsService,
+    private readonly odataService: OdataService,
+    private readonly configsService: ConfigService,
   ) { }
 
   async findAll() {
@@ -33,20 +38,10 @@ export class UsuariosService {
         .addSelect(["rl.id", "rl.nombre"])
         .addSelect(["py.id", "py.nombre"])
         .addSelect(["es.id", "es.nombre"])
-        .where("u.eliminado = :eliminado", {
-          eliminado: false
-        })
-        .andWhere( "pr.eliminado = :eliminado", {
-          eliminado: false
-        })
-        .andWhere("rl.eliminado = :eliminado and rl.habilitado = :habilitado", {
-          eliminado: false,
-          habilitado: true,
-        })
-        .andWhere("py.eliminado = :eliminado and py.habilitado = :habilitado", {
-          eliminado: false,
-          habilitado: true
-        })
+        .where("u.eliminado = false")
+        .andWhere("pr.eliminado = false")
+        .andWhere("rl.eliminado = false and rl.habilitado = true")
+        .andWhere("py.eliminado = false and py.habilitado = true")
         .getMany()
     } catch (error) {
       console.error(error);
@@ -56,41 +51,28 @@ export class UsuariosService {
     }
   }
 
-  async finOne(id: number) {
+  async findOne(odata: ODataQueryDto) {
     try {
-      return await this.dts.getRepository(UsrUsuariosEntity)
-        .createQueryBuilder("u")
-        .leftJoinAndSelect("u.persona", "pr")
-        .leftJoinAndSelect("pr.rol", "rl")
-        .leftJoinAndSelect("pr.proyecto", "py")
-        .leftJoinAndSelect("u.estado", "es")
-        .select([
-          "u.id", "u.username", "u.actualiza_password", "u.actualiza_usuario",
-          "u.habilitado", "u.eliminado", "u.fecha_sistema"
-        ])
-        .addSelect([
-          "pr.id", "pr.nombres", "pr.apellidos", "pr.identificacion",
-          "pr.correo", "pr.editado_por", "pr.fecha_editado", "pr.sexo_id"
-        ])
-        .addSelect(["rl.id", "rl.nombre"])
-        .addSelect(["py.id", "py.nombre"])
-        .addSelect(["es.id", "es.nombre"])
-        .where("u.eliminado = :eliminado and u.id = :id", {
-          eliminado: false,
-          id: id
-        })
-        .andWhere( "pr.eliminado = :eliminado", {
-          eliminado: false
-        })
-        .andWhere("rl.eliminado = :eliminado and rl.habilitado = :habilitado", {
-          eliminado: false,
-          habilitado: true,
-        })
-        .andWhere("py.eliminado = :eliminado and py.habilitado = :habilitado", {
-          eliminado: false,
-          habilitado: true
-        })
-        .getOne();
+      const query = this.dts.getRepository(UsrUsuariosEntity)
+        .createQueryBuilder("usuario")
+        .leftJoinAndSelect("usuario.persona", "persona")
+        .leftJoinAndSelect("persona.rol", "rol")
+        .leftJoinAndSelect("persona.proyecto", "proyecto")
+        .leftJoinAndSelect("usuario.estado", "estado")
+        // .select([
+        //   $.id, $.username, $.actualiza_password, $.actualiza_usuario,
+        //   "usuario.habilitado", "usuario.eliminado", "usuario.fecha_sistema",
+        //   "persona.id", "persona.nombres", "persona.apellidos", "persona.identificacion",
+        //   "persona.correo", "persona.editado_por", "persona.fecha_editado", "persona.sexo_id",
+        //   "rol.id", "rol.nombre",
+        //   "proyecto.id", "proyecto.nombre",
+        //   "estado.id", "estado.nombre"
+        // ])
+        .where("usuario.eliminado = false ")
+        .andWhere("persona.eliminado = false")
+        .andWhere("proyecto.eliminado = false and proyecto.habilitado = true");
+
+      return this.odataService.parseQuery(query, odata).getOne();
     } catch (error) {
       throw new InternalServerErrorException("Error al consultar el usuario", {
         cause: error
@@ -99,33 +81,51 @@ export class UsuariosService {
   }
 
   async create(usuario: CrearUsuarioDto, session: Record<string, any>) {
-    try {
-      const nombres = usuario.nombres.split(" ");
-      const apellidos = usuario.apellidos.split(" ");
+    const nombres = usuario.nombres.split(" ");
+    const apellidos = usuario.apellidos.split(" ");
 
-      let username = ""
-        .concat(nombres.at(0)?.substring(0, 1) || "")
-        .concat(apellidos.at(0) || "")
-        .concat(apellidos.length > 1 ? apellidos.at(-1)?.substring(0, 1) || "" : "")
-        .toLowerCase();
-
-      const username_count = async () => {
-        try {
-          return await this.dts.getRepository(UsrUsuariosEntity)
-            .countBy({ username: username });
-        } catch (error) {
-          throw new InternalServerErrorException("Error al verificar el usuario", {
-            cause: error
-          });
+    const users_identificacion = await this.dts.getRepository(UsrUsuariosEntity)
+      .find({
+        relations: {
+          persona: true
+        },
+        where: {
+          habilitado: true,
+          eliminado: false,
+          persona: {
+            identificacion: usuario.identificacion
+          }
         }
+      });
+
+    if (users_identificacion.length > 0) {
+      throw new ForbiddenException(`Ya existe un usuario con este misma identificación: ${usuario.identificacion}`);
+    }
+
+    let username = ""
+      .concat(nombres.at(0)?.substring(0, 1) || "")
+      .concat(apellidos.at(0) || "")
+      .concat(apellidos.length > 1 ? apellidos.at(-1)?.substring(0, 1) || "" : "")
+      .toLowerCase();
+
+    const username_count = async () => {
+      try {
+        return await this.dts.getRepository(UsrUsuariosEntity)
+          .countBy({ username: username });
+      } catch (error) {
+        throw new InternalServerErrorException("Error al verificar el usuario", {
+          cause: error
+        });
       }
+    }
 
-      const count = await username_count();
+    const count = await username_count();
 
-      if (count > 0) {
-        username = `${username}${count + 1}`;
-      }
+    if (count > 0) {
+      username = `${username}${count + 1}`;
+    }
 
+    try {
       await this.dts.transaction(async (transaction) => {
         const usr_usuario = await transaction.save(UsrUsuariosEntity, {
           estado_id: 1, // Activo
@@ -145,14 +145,28 @@ export class UsuariosService {
           creado_por: session.usuario?.id
         });
       });
-
-      return {
-        message: "¡Usuario creado exitosamente!"
-      }
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error al guardar el usuario", {
         cause: error
       });
+    }
+
+    this.emailService.sendMail({
+      to: usuario.correo,
+      subject: "Credenciales de acceso a la plataforma Agente IA",
+      template: {
+        name: "credentials",
+        local: {
+          nombre_usuario: usuario.nombres.split(" ").at(0),
+          usuario: username,
+          password: usuario.identificacion,
+          url: this.configsService.get<string>("cors.origin")
+        }
+      }
+    });
+
+    return {
+      message: "¡Usuario creado exitosamente!"
     }
   }
 
@@ -197,6 +211,7 @@ export class UsuariosService {
           identificacion: usuario?.identificacion,
           rol_id: usuario?.rol_id,
           proyecto_id: usuario?.proyecto_id,
+          correo: usuario?.correo,
           sexo_id: usuario?.sexo_id,
           eliminado: usuario?.eliminado,
           editado_por: session.usuario?.id,
@@ -219,21 +234,5 @@ export class UsuariosService {
         })
       }
     });
-  }
-
-  async testEmail() {
-    try {
-      const response = await this.emailService.sendMail({
-        to: "cdairo2204@gmail.com",
-        subject: "Hello ✔️",
-        text: "Hola mundo!"
-      });
-
-      return response;
-    } catch (error) {
-      throw new InternalServerErrorException("Error al enviar el correo", {
-        cause: error
-      });
-    }
   }
 }

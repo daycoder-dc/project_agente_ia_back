@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException,
   Injectable, InternalServerErrorException } from "@nestjs/common";
 import { RpPermisosEntity } from "./entity/rp_permisos.entity";
+import { OdataService } from "@shared/odata/odata.service";
 import { RpRolesEntity } from "./entity/rp_roles.entity";
 import { EditarRolDto } from "./dto/editar.rol";
 import { CrearRolDto } from "./dto/crear-rol";
@@ -8,15 +9,16 @@ import { DataSource } from "typeorm";
 
 @Injectable()
 export class RolesService {
-  constructor (private readonly dts: DataSource) {}
+  constructor (
+    private readonly dts: DataSource,
+    private readonly odataService: OdataService,
+  ) {}
 
   async findAll() {
     try {
       return await this.dts.getRepository(RpRolesEntity)
         .createQueryBuilder("r")
-        .where("r.eliminado = :eliminado", {
-          eliminado: false
-        })
+        .where("r.eliminado = false")
         .orderBy("r.id")
         .getMany()
     } catch (error) {
@@ -26,18 +28,15 @@ export class RolesService {
     }
   }
 
-  async findOne(id: number) {
+  async findOne(filter:string) {
     try {
-      return await this.dts.getRepository(RpRolesEntity)
-        .createQueryBuilder("r")
-        .leftJoinAndSelect("r.permisos", "p", "p.eliminado = :eliminado", {
-          eliminado: false
-        })
-        .where("r.eliminado = :eliminado and r.id = :id", {
-          eliminado: false,
-          id: id
-        })
-        .getOne();
+      const query = this.dts.getRepository(RpRolesEntity)
+        .createQueryBuilder("rol")
+        .leftJoinAndSelect("rol.permisos", "permisos")
+        .where("rol.eliminado = false")
+        .andWhere("permisos.eliminado = false");
+
+        return this.odataService.parseQuery(query, filter).getOne();
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error al consultar el rol", {
         cause: error
@@ -64,10 +63,8 @@ export class RolesService {
       throw new ForbiddenException("Ya existe un rol con este nombre");
     }
 
-    return this.dts.transaction(async (transation) => {
-      try {
-        const result: Record<string, any> = {id: 0, ...rol};
-
+    try {
+      await this.dts.transaction(async (transation) => {
         const rol_n = await transation.save(RpRolesEntity, {
           nombre: rol.nombre,
           descripcion: rol.descripcion,
@@ -75,10 +72,8 @@ export class RolesService {
           creado_por: session.usuario.id
         });
 
-        result.id = rol_n.id;
-
-        for (const [index, permiso] of rol.permisos.entries()) {
-          const permiso_n = await transation.save(RpPermisosEntity, {
+        for (const permiso of rol.permisos) {
+          await transation.save(RpPermisosEntity, {
             rol_id: rol_n.id,
             menu_id: permiso.menu_id,
             p_ver: permiso.p_ver,
@@ -86,19 +81,17 @@ export class RolesService {
             p_editar: permiso.p_editar,
             p_eliminar: permiso.p_eliminar
           });
-
-          result.permisos[index] = {
-            id: permiso_n.id, ...permiso
-          };
         }
+      });
+    } catch (error) {
+      throw new InternalServerErrorException("Ocurrio un error al guardar el rol", {
+        cause: error
+      });
+    }
 
-        return result;
-      } catch (error) {
-        throw new InternalServerErrorException("Ocurrio un error al guardar el rol", {
-          cause: error
-        });
-      }
-    });
+    return {
+      message: "¡Guardado exitoso!"
+    }
   }
 
   async update(rol:EditarRolDto, id: number, session: Record<string, any>) {
@@ -120,8 +113,8 @@ export class RolesService {
       throw new BadRequestException(`No existe un rol con el ID: ${id}`);
     }
 
-    await this.dts.transaction(async (transaction) => {
-      try {
+    try {
+      await this.dts.transaction(async (transaction) => {
         const fecha = new Date();
 
         const dt_rol = {
@@ -170,13 +163,15 @@ export class RolesService {
             }
           }
         }
-      } catch (error) {
-        throw new InternalServerErrorException("Ocurrio un error al actualizar el rol", {
-          cause: error
-        });
-      }
-    });
+      });
+    } catch (error) {
+      throw new InternalServerErrorException("Ocurrio un error al actualizar el rol", {
+        cause: error
+      });
+    }
 
-    return await this.findOne(id);
+    return {
+      message: "¡Editado exitoso!"
+    }
   }
 }
