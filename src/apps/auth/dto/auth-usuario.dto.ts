@@ -12,5 +12,6 @@ export class AuthDto {
   @ApiProperty()
   @IsNotEmpty()
   @IsString()
+  @MaxLength(250)
   password: string;
 }

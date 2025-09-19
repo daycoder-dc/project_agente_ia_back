@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import type { SelectQueryBuilder } from "typeorm";
+import type { ObjectLiteral, SelectQueryBuilder } from "typeorm";
 import { ODataQueryDto } from "./odata.dto";
 
 @Injectable()
@@ -25,7 +25,22 @@ export class OdataService {
     return raw;
   }
 
-  private createTokenFilter(filter:string): Array<TokenQuery | LogicalOperators> {
+  private sanitize(input?:string): string {
+    if (!input) return "";
+
+    return input
+      // Quita comentarios estilos SQL
+      .replace(/(--|#|\/\*.*\*\/)/g, "")
+      // Quita comillas simples y dobles
+      .replace(/['"]/g, "")
+      // Quita punto y coma (intentos de terminar la query)
+      .replace(/;/g, "")
+      // Quita caracteres peligrosos de control
+      .replace(/[\x00-\x1F\x7F]g/, "")
+      .trim()
+  }
+
+  private createTokenFilter(filter: string): Array<TokenQuery | LogicalOperators> {
     const parts = filter.split(/\s+/);
     const tokens = new Array<TokenQuery | LogicalOperators>;
     let i = 0;
@@ -67,7 +82,7 @@ export class OdataService {
     return tokens;
   }
 
-  private isTokenQuery(item:any): item is TokenQuery {
+  private isTokenQuery(item: any): item is TokenQuery {
     return (
       item != null &&
       typeof item == "object" &&
@@ -77,20 +92,24 @@ export class OdataService {
     );
   }
 
-  private validateField(field:string) {
+  private validateField(field: string) {
     return /^[$A-Za-z]+\.[A-Za-z0-9_]+$/.test(field);
   }
 
-  private createTokenSelect(select:string): Array<string> {
+  private createTokenSelect(select: string): Array<string> {
     const parts = select
-      .replace(/\s+/, "")
       .split(",")
-      .map(it => it.replace(/('|--)/, ""));
+      .map(it => it.trim())
+      .map(it => it.replace(/("|'|--)/, ""))
+      .filter(Boolean);
 
-    console.log(parts);
+    const validFields = parts.filter(field => this.validateField(field));
 
+    if (validFields.length !== parts.length) {
+      throw new BadRequestException("Uno o más campos de $select no son válidos")
+    }
 
-    return [];
+    return validFields;
   }
 
   /**
@@ -107,12 +126,19 @@ export class OdataService {
    * @param query QueryBuilder
    * @param odata odata object
    */
-  public parseQuery(query: SelectQueryBuilder<any>, odata: ODataQueryDto) {
+  public parseQuery<T extends ObjectLiteral>(query: SelectQueryBuilder<T>, odata: ODataQueryDto) {
     const token = this.createTokenFilter(odata.filter);
     const alias = query.alias;
 
     let switchOperator: LogicalOperators = "AND";
     let paramCount = 1;
+
+    if (odata.select) {
+      const tokenFields = this.createTokenSelect(odata.select);
+      const fields = tokenFields.map(field => field.replace(/^\$/g, `${alias}`))
+
+      query.select(fields);
+    }
 
     for (const item of token) {
       if (this.isTokenQuery(item)) {
@@ -130,10 +156,6 @@ export class OdataService {
         switchOperator = item;
         continue;
       }
-    }
-
-    if (odata.select) {
-      const tokenFields = this.createTokenSelect(odata.select);
     }
 
     return query;

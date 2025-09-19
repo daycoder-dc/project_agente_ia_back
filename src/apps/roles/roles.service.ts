@@ -4,6 +4,7 @@ import { RpPermisosEntity } from "./entity/rp_permisos.entity";
 import { OdataService } from "@shared/odata/odata.service";
 import { RpRolesEntity } from "./entity/rp_roles.entity";
 import { EditarRolDto } from "./dto/editar.rol";
+import { ODataQueryDto } from "@shared/odata";
 import { CrearRolDto } from "./dto/crear-rol";
 import { DataSource } from "typeorm";
 
@@ -28,7 +29,7 @@ export class RolesService {
     }
   }
 
-  async findOne(filter:string) {
+  async findOne(odata:ODataQueryDto) {
     try {
       const query = this.dts.getRepository(RpRolesEntity)
         .createQueryBuilder("rol")
@@ -36,7 +37,7 @@ export class RolesService {
         .where("rol.eliminado = false")
         .andWhere("permisos.eliminado = false");
 
-        return this.odataService.parseQuery(query, filter).getOne();
+        return this.odataService.parseQuery(query, odata).getOne();
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error al consultar el rol", {
         cause: error

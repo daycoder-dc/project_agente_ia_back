@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException,
+  Injectable, InternalServerErrorException } from "@nestjs/common";
 import { UsrUsuariosEntity } from "./entity/usr_usuarios.entity";
 import { UsrPersonasEntity } from "./entity/usr_personas.entity";
 import { EmailsService } from "src/shared/emails/emails.service";
@@ -7,6 +8,7 @@ import { OdataService } from "@shared/odata/odata.service";
 import { CrearUsuarioDto } from "./dto/crear-usuario.dto";
 import { ConfigService } from "@nestjs/config";
 import { ODataQueryDto } from "@shared/odata";
+import { UserState } from "./usuarios.enum";
 import { DataSource } from "typeorm";
 import bcryt from "bcrypt";
 
@@ -28,16 +30,11 @@ export class UsuariosService {
         .leftJoinAndSelect("pr.proyecto", "py")
         .leftJoinAndSelect("u.estado", "es")
         .select([
-          "u.id", "u.username", "u.actualiza_password", "u.actualiza_usuario",
-          "u.habilitado", "u.eliminado", "u.fecha_sistema"
-        ])
-        .addSelect([
+          "u.id", "u.username","u.habilitado", "u.eliminado", "u.fecha_sistema",
           "pr.id", "pr.nombres", "pr.apellidos", "pr.identificacion",
-          "pr.correo", "pr.editado_por", "pr.fecha_editado", "pr.sexo_id"
+          "pr.correo", "pr.editado_por", "pr.fecha_editado", "pr.sexo_id",
+          "rl.id", "rl.nombre", "py.id", "py.nombre", "es.id", "es.nombre"
         ])
-        .addSelect(["rl.id", "rl.nombre"])
-        .addSelect(["py.id", "py.nombre"])
-        .addSelect(["es.id", "es.nombre"])
         .where("u.eliminado = false")
         .andWhere("pr.eliminado = false")
         .andWhere("rl.eliminado = false and rl.habilitado = true")
@@ -59,15 +56,6 @@ export class UsuariosService {
         .leftJoinAndSelect("persona.rol", "rol")
         .leftJoinAndSelect("persona.proyecto", "proyecto")
         .leftJoinAndSelect("usuario.estado", "estado")
-        // .select([
-        //   $.id, $.username, $.actualiza_password, $.actualiza_usuario,
-        //   "usuario.habilitado", "usuario.eliminado", "usuario.fecha_sistema",
-        //   "persona.id", "persona.nombres", "persona.apellidos", "persona.identificacion",
-        //   "persona.correo", "persona.editado_por", "persona.fecha_editado", "persona.sexo_id",
-        //   "rol.id", "rol.nombre",
-        //   "proyecto.id", "proyecto.nombre",
-        //   "estado.id", "estado.nombre"
-        // ])
         .where("usuario.eliminado = false ")
         .andWhere("persona.eliminado = false")
         .andWhere("proyecto.eliminado = false and proyecto.habilitado = true");
@@ -128,7 +116,7 @@ export class UsuariosService {
     try {
       await this.dts.transaction(async (transaction) => {
         const usr_usuario = await transaction.save(UsrUsuariosEntity, {
-          estado_id: 1, // Activo
+          estado_id: UserState.ACTIVO,
           username: username,
           password: bcryt.hashSync(usuario.identificacion, 10),
         });
