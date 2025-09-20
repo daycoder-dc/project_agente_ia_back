@@ -19,11 +19,11 @@ export class UsrUsuariosEntity {
   @Column({ type: "varchar", nullable: true, length: 4 })
   codigo_verif: string;
 
-  @Column({ type: "bool", nullable: true, default: false })
+  @Column({ type: "bool", nullable: true, default: true })
   actualiza_password: boolean;
 
-  @Column({ type: "bool", nullable: true, default: true })
-  actualiza_usuario: boolean;
+  @Column({ type: "varchar", nullable: true, default: "LOGIN" })
+  contexto: string;
 
   @Column({ type: "int4", nullable: true, default: 0 })
   intentos_fallidos: number;

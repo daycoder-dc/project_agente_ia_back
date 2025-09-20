@@ -1,5 +1,5 @@
-import { ApiProperty } from "@nestjs/swagger";
 import { IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { ApiProperty } from "@nestjs/swagger";
 
 export class ODataQueryDto {
   @ApiProperty({ example: "$.id eq 1" })
@@ -11,9 +11,4 @@ export class ODataQueryDto {
   @IsOptional()
   @IsString()
   select?: string;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsString()
-  expand?: string;
 }

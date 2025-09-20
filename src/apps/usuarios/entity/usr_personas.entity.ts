@@ -1,8 +1,8 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToOne, PrimaryGeneratedColumn } from "typeorm";
+import { PryProyectosEntity } from "@app/proyectos/entity/pry_proyectos.entity";
+import { UsrSexoEntity } from "../sexo-usuario/entity/usr_sexo.entity";
 import type { RpRolesEntity } from "@app/roles/entity/rp_roles.entity";
 import { UsrUsuariosEntity } from "./usr_usuarios.entity";
-import { UsrSexoEntity } from "../sexo-usuario/entity/usr_sexo.entity";
-import { PryProyectosEntity } from "@app/proyectos/entity/pry_proyectos.entity";
 
 @Entity({ schema: "mod_administracion", name: "usr_personas" })
 export class UsrPersonasEntity {

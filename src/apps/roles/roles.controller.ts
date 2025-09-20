@@ -1,7 +1,9 @@
 import { Body, Controller, Get, Patch, Post, Query, Session } from "@nestjs/common";
+import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { EditarRolDto } from "./dto/editar.rol";
 import { RolesService } from "./roles.service";
 import { CrearRolDto } from "./dto/crear-rol";
+import { ODataQueryDto } from "@shared/odata";
 
 @Controller({ path: "roles", version: "1" })
 export class RolesController {
@@ -12,9 +14,11 @@ export class RolesController {
     return this.rolesService.findAll();
   }
 
+  @ApiOperation({ summary: "Obtiene la información de un rol" })
+  @ApiResponse({ status: 200 })
   @Get("find")
-  async findOne(@Query("filter") filter: string) {
-    return this.rolesService.findOne(filter);
+  async findOne(@Query() odata: ODataQueryDto) {
+    return this.rolesService.findOne(odata);
   }
 
   @Post("create")
