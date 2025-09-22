@@ -1,7 +1,8 @@
+import { UsrPersonasEntity } from "@app/usuarios/entity/usr_personas.entity";
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 import { RpPermisosEntity } from "./rp_permisos.entity";
 
-@Entity({ name: "rp_roles", schema: "mod_administracion" })
+@Entity({ name: "rp_roles", schema: "hla_adm" })
 export class RpRolesEntity {
   @PrimaryGeneratedColumn()
   id: number;
@@ -35,4 +36,7 @@ export class RpRolesEntity {
 
   @OneToMany(() => RpPermisosEntity, (permiso) => permiso.rol)
   permisos: RpPermisosEntity[];
+
+  @OneToMany(() => UsrPersonasEntity, (persona) => persona.rol)
+  persona: UsrPersonasEntity;
 }

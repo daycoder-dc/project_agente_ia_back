@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, OneToOne, PrimaryGeneratedColumn } from "typeorm";
 import { UbcTiposEntity } from "./ubc_tipos.entity";
 
-@Entity({ schema: "mod_administracion", name: "ubc_ubicaciones" })
+@Entity({ schema: "hla_adm", name: "ubc_ubicaciones" })
 export class UbcUbicacionesEntity {
   @PrimaryGeneratedColumn()
   id: number;

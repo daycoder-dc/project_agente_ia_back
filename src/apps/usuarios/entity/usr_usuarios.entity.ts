@@ -2,7 +2,7 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToOne, PrimaryGeneratedColumn
 import { UsrEstadosEntity } from "@app/usuarios/estados-usuario/entity/usr_estados.entity";
 import type { UsrPersonasEntity } from "./usr_personas.entity";
 
-@Entity({ schema: "mod_administracion", name: "usr_usuarios" })
+@Entity({ schema: "hla_adm", name: "usr_usuarios" })
 export class UsrUsuariosEntity {
   @PrimaryGeneratedColumn()
   id: number;

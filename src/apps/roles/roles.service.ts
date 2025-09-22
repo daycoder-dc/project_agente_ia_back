@@ -77,6 +77,7 @@ export class RolesService {
           await transation.save(RpPermisosEntity, {
             rol_id: rol_n.id,
             menu_id: permiso.menu_id,
+            visible: permiso?.visible,
             p_ver: permiso.p_ver,
             p_crear: permiso.p_crear,
             p_editar: permiso.p_editar,
@@ -139,6 +140,7 @@ export class RolesService {
             if (permiso.id > 0) {
               const dt_permiso = {
                 menu_id: permiso?.menu_id,
+                visible: permiso?.visible,
                 p_ver: permiso?.p_ver,
                 p_crear: permiso?.p_crear,
                 p_editar: permiso?.p_editar,
@@ -151,6 +153,7 @@ export class RolesService {
             } else {
               const dt_permiso = {
                 menu_id: permiso?.menu_id,
+                visible: permiso?.visible,
                 p_ver: permiso?.p_ver,
                 p_crear: permiso?.p_crear,
                 p_editar: permiso?.p_editar,

@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from "typeorm";
 
-@Entity({ schema: "mod_administracion", name: "usr_estados" })
+@Entity({ schema: "hla_adm", name: "usr_estados" })
 export class UsrEstadosEntity {
   @PrimaryGeneratedColumn()
   id: number;

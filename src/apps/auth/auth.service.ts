@@ -24,7 +24,7 @@ export class AuthService {
       "$.id", "$.password", "$.habilitado", "$.username", "$.estado_id",
       "$.actualiza_password", "$.contexto", "persona.nombres",
       "persona.apellidos", "persona.identificacion",
-      "persona.correo", "persona.rol_id", "persona.proyecto_id"
+      "persona.correo",// "persona.rol_id", "persona.proyecto_id"
     ].join(",");
 
     const usuarioEnt = await this.usuarioService.findOne({ filter, select });

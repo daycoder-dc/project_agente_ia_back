@@ -10,6 +10,11 @@ export class CrearPermisoDto {
   @IsInt()
   menu_id: number;
 
+  @ApiProperty()
+  @IsOptional()
+  @IsBoolean()
+  visible: boolean;
+
   @ApiProperty({ default: false })
   @IsNotEmpty()
   @IsBoolean()

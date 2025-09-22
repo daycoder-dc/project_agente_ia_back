@@ -4,7 +4,7 @@ import { UsrSexoEntity } from "../sexo-usuario/entity/usr_sexo.entity";
 import type { RpRolesEntity } from "@app/roles/entity/rp_roles.entity";
 import { UsrUsuariosEntity } from "./usr_usuarios.entity";
 
-@Entity({ schema: "mod_administracion", name: "usr_personas" })
+@Entity({ schema: "hla_adm", name: "usr_personas" })
 export class UsrPersonasEntity {
   @PrimaryGeneratedColumn()
   id: number;
@@ -24,10 +24,10 @@ export class UsrPersonasEntity {
   @Column({ type: "varchar", nullable: false })
   correo: string;
 
-  @Column({ type: "int4", nullable: false })
+  @Column({ type: "int4", nullable: true })
   rol_id: number;
 
-  @Column({ type: "int4", nullable: false })
+  @Column({ type: "int4", nullable: true })
   proyecto_id: number;
 
   @Column({ type: "int4", nullable: true })
