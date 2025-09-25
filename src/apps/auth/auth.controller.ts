@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Post, Put, Req, Res, Session } from "@nestjs/common";
+import { Body, Controller, Get, Post, Put, Req, Res, Session, Query } from "@nestjs/common";
 import { ApiExcludeEndpoint, ApiTags } from "@nestjs/swagger";
 import { AuthUpdateDto } from "./dto/auth-update.dto";
 import { Public } from "@decorator/public.decorator";
 import type { Request, Response } from "express";
 import { AuthDto } from "./dto/auth-usuario.dto";
 import { AuthService } from "./auth.service";
+import { AuthRecovery } from "./dto/auth-recovery.dto";
 
 @ApiTags("Autenticación")
 @Controller({ path: "auth", version: "1" })
@@ -37,5 +38,26 @@ export class AuthController {
   @Put("update")
   async update(@Body() auth: AuthUpdateDto, @Res({ passthrough: true }) res: Response, @Session() session: Record<string, any>) {
     return this.authService.update(auth, res, session);
+  }
+
+  @ApiExcludeEndpoint()
+  @Public()
+  @Get("confirm-email")
+  async confirmEmail(@Query("email") email:string) {
+    return this.authService.confirmEmail(email);
+  }
+
+  @ApiExcludeEndpoint()
+  @Public()
+  @Get("confirm-code")
+  async confirmCode(@Query("email") email: string, @Query("code") code: string) {
+    return this.authService.confirmCode(email, code);
+  }
+
+  @ApiExcludeEndpoint()
+  @Public()
+  @Put("recovery-pass")
+  async recoveryPassowrd(@Body() dto: AuthRecovery) {
+    return this.authService.recoveryPassword(dto);
   }
 }

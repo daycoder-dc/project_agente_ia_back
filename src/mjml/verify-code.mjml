@@ -1,0 +1,100 @@
+<mjml>
+  <mj-head>
+    <mj-attributes>
+      <mj-all font-family="Colombri, sans-serif" color="#555" font-size="14px" />
+    </mj-attributes>
+    <mj-style inline="inline">
+      .otp-code span {
+        display: inline-block;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 10px 15px;
+        margin: 0 4px;
+        font-size: 22px;
+        font-weight: bold;
+        color: #000;
+        font-family: monospace;
+      }
+    </mj-style>
+  </mj-head>
+
+  <mj-body background-color="#f2f2f2">
+    <mj-wrapper background-color="#fff" padding="0">
+      <!-- Encabezado -->
+      <mj-section background-color="#7fd6cc" padding="20px" border-radius="12px">
+        <mj-column>
+          <mj-text align="center" font-size="32px" font-weight="bold" color="#fff">
+            ISES - AGENTE IA
+          </mj-text>
+        </mj-column>
+      </mj-section>
+
+      <!-- Recuperación de contraseña -->
+      <mj-section padding="20px 30px" padding-bottom="0">
+        <mj-column>
+          <mj-text font-size="20px" font-weight="600" color="#333" align="center">
+            Hola, {{nombre_usuario}}
+          </mj-text>
+          <mj-text align="center">
+            Recibimos una solicitud para recuperar tu contraseña.
+          </mj-text>
+        </mj-column>
+      </mj-section>
+
+      <!-- Código de verificación -->
+      <mj-section padding="0 30px">
+        <mj-column>
+          <mj-text align="center" font-size="16px" font-weight="bold" color="#333">
+            Tu código de verificación es:
+          </mj-text>
+        </mj-column>
+      </mj-section>
+
+      <mj-section padding="10px 30px">
+        <mj-column>
+          <mj-text align="center" css-class="otp-code">
+            {{#each codigo_verificacion }}
+              <span>{{this}}</span>
+            {{/each}}
+          </mj-text>
+        </mj-column>
+      </mj-section>
+
+      <!-- Mensaje de validez -->
+      <mj-section padding="10px 30px">
+        <mj-column>
+          <mj-text align="center" font-size="14px" color="#555">
+            Este código es válido por 15 minutos. <br/>
+            Si no solicitaste esta acción, por </br> favor ignora este mensaje.
+          </mj-text>
+        </mj-column>
+      </mj-section>
+
+      <!-- Imagen seguridad -->
+      <mj-section padding="10px 30px">
+        <mj-column>
+          <mj-image
+            align="center"
+            width="120px"
+            src="https://i.postimg.cc/K8K8KPQT/checked.png"
+            alt="security-check"
+          />
+        </mj-column>
+      </mj-section>
+
+      <!-- Footer -->
+      <mj-section background-color="#7fd6cc" padding="5px" border-radius="12px">
+        <mj-column>
+          <mj-text font-size="12px" align="center" color="#fff">
+            Este mensaje de correo se le ha enviado de forma automática. Por favor, no
+            intente enviar correos a la dirección de este mensaje.
+          </mj-text>
+          <mj-text align="center" font-size="12px">
+            <img src="https://sig.ises.com.co/sig4/assets/img/favicon.ico" width="16" height="16" style="vertical-align:middle; margin-right:2px">
+            <a href="https://ises.com.co" style="color:#fff;font-style:italic">www.ises.com.co</a>
+          </mj-text>
+        </mj-column>
+      </mj-section>
+    </mj-wrapper>
+  </mj-body>
+</mjml>

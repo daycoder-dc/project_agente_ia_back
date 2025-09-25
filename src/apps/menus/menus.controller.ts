@@ -51,7 +51,7 @@ export class MenusController {
   @ApiExcludeEndpoint()
   @Get("get-menu-permisos")
   async getMenuPermisos(@Session() session: Record<string, any>) {
-    return this.menusService.getMenuPermisos(session.usuario.id);
+    return this.menusService.getMenuPermisos(session);
   }
 
   @ApiExcludeEndpoint()

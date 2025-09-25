@@ -16,20 +16,29 @@ export class UsrUsuariosEntity {
   @Column({ type: "text", nullable: false, select: false })
   password: string;
 
+  @Column({ type: "bool", nullable: true, default: false })
+  is_admin: boolean;
+
   @Column({ type: "varchar", nullable: true, length: 4 })
-  codigo_verif: string;
+  codigo: string | null;
 
   @Column({ type: "bool", nullable: true, default: true })
   actualiza_password: boolean;
 
   @Column({ type: "varchar", nullable: true, default: "LOGIN" })
-  contexto: string;
+  contexto: string | null;
 
   @Column({ type: "int4", nullable: true, default: 0 })
-  intentos_fallidos: number;
+  intentos_login: number;
+
+  @Column({ type: "int4", nullable: true, default: 0 })
+  intentos_recovery: number;
 
   @Column({ type: "timestamptz", nullable: true })
-  fecha_bloqueo: string;
+  fecha_bloqueo_recovery: string | null;
+
+  @Column({ type: "timestamptz", nullable: true })
+  fecha_bloqueo_login: string | null;
 
   @Column({ type: "bool", nullable: true, default: true })
   habilitado: boolean;

@@ -137,63 +137,51 @@ export class MenusService {
 
   async getMenusAccess(session: Record<string, any>) {
     try {
-      const array_menu = new Array<MenuType>();
-      const map_menu = new Map<number, MenuType>();
-      const menus = await this.findAll();
+      const menu_permisos = await this.getMenuPermisos(session);
       const relaciones = await this.getMenusRelaciones();
-      const permisos_usuario = await this.getMenuPermisos(session.usuario.id);
-      const hijos = new Set(relaciones.map(it => it.hijo_menu_id));
+      const menus = await this.findAll();
 
-      for (const menu of menus) {
-        map_menu.set(menu.id, {
-          id: menu.id,
-          nombre: menu.nombre,
-          orden: menu.orden,
-          visible: menu.visible,
-          base: menu.base,
-          icon: menu.icono,
-          path: menu.ruta,
-          permisos: {
-            ver: false,
-            crear: false,
-            editar: false,
-            eliminar: false
-          },
-          submenu: []
-        });
-      }
+      const menus_child = new Set(relaciones.map(it => it.hijo_menu_id));
+      const menu_map = new Map<number, MenuType>();
+      const menu_array = new Array<MenuType>();
 
-      for (const permiso of permisos_usuario) {
-        const item = map_menu.get(permiso.menu_id);
+      menus.forEach(menu => {
+        const permiso = menu_permisos.find(item => item.menu_id == menu.id);
 
-        if (item) {
-          if (permiso.visible == false) {
-            map_menu.delete(permiso.menu_id);
-          } else {
-            item.permisos = {
+        if (permiso) {
+          menu_map.set(menu.id, {
+            id: menu.id,
+            nombre: menu.nombre,
+            orden: menu.orden,
+            visible: menu.visible,
+            base: menu.base,
+            icon: menu.icono,
+            path: menu.ruta,
+            permisos: {
               ver: permiso.p_ver,
               crear: permiso.p_crear,
               editar: permiso.p_editar,
               eliminar: permiso.p_eliminar
-            }
-          }
+            },
+            submenu: []
+          });
         }
-      }
+      });
 
-      for (const { padre_menu_id, hijo_menu_id } of relaciones) {
-        const padre = map_menu.get(padre_menu_id);
-        const hijo = map_menu.get(hijo_menu_id);
+      relaciones.forEach(relacion => {
+        const padre = menu_map.get(relacion.padre_menu_id);
+        const hijo = menu_map.get(relacion.hijo_menu_id);
 
         if (padre && hijo) padre.submenu.push(hijo);
-      }
+      });
 
-      for (const item of map_menu.values()) {
-        if (!hijos.has(item.id)) {
-          array_menu.push(item);
+      for (const item of menu_map.values()) {
+        if (!menus_child.has(item.id)) {
+          menu_array.push(item);
         }
       }
 
-      return array_menu;
+      return menu_array;
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException("Ocurrio un error al obtener el menu", {
@@ -202,8 +190,8 @@ export class MenusService {
     }
   }
 
-  async getMenuPermisos(usuario_id: number) {
-    return await this.dts.getRepository(RpPermisosEntity)
+  async getMenuPermisos(session: Record<string, any>) {
+    const permisos = await this.dts.getRepository(RpPermisosEntity)
       .createQueryBuilder("permiso")
       .leftJoinAndSelect("permiso.rol", "rol")
       .leftJoinAndSelect("rol.persona", "persona")
@@ -212,10 +200,40 @@ export class MenusService {
         "permiso.id", "permiso.menu_id", "permiso.p_ver", "permiso.p_crear",
         "permiso.p_editar", "permiso.p_eliminar", "permiso.visible"
       ])
-      .where("usuario.id = :id", { id: usuario_id })
+      .where("usuario.id = :id", { id: session.usuario.id })
       .andWhere("permiso.eliminado = false")
       .andWhere("rol.eliminado = false and rol.habilitado = true")
       .getMany();
+
+    const menus = await this.dts.getRepository(MenMenusEntity)
+      .createQueryBuilder("menu")
+      .where("menu.eliminado = false")
+      .getMany();
+
+    /** acceso especial para los admins sin roles y permisos */
+    if (session.usuario.is_admin) {
+      if (permisos.length == 0) {
+        return menus.map(item => ({
+          menu_id: item.id,
+          visible: true,
+          p_ver: true,
+          p_crear: true,
+          p_editar: true,
+          p_eliminar: true
+        }));
+      }
+    }
+
+    const menus_base = menus.filter(item => item.base == true).map(item => ({
+      menu_id: item.id,
+      visible: true,
+      p_ver: true,
+      p_crear: true,
+      p_editar: true,
+      p_eliminar: true
+    }));
+
+    return menus_base.concat(permisos);
   }
 
   async getMenusRelaciones() {
@@ -230,7 +248,7 @@ export class MenusService {
     const menu = await this.findOne({ filter: `$.ruta eq ${path}` });
 
     if (menu) {
-      const permisos = await this.getMenuPermisos(session.usuario.id);
+      const permisos = await this.getMenuPermisos(session);
 
       for (const permiso of permisos) {
         if (permiso.menu_id == menu.id && permiso.visible == false) {
