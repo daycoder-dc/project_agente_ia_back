@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException,
+  HttpException,
   Injectable, InternalServerErrorException } from "@nestjs/common";
 import { UsrUsuariosEntity } from "./entity/usr_usuarios.entity";
 import { UsrPersonasEntity } from "./entity/usr_personas.entity";
@@ -64,51 +65,45 @@ export class UsuariosService {
   }
 
   async create(usuario: CrearUsuarioDto, session: Record<string, any>) {
-    const nombres = usuario.nombres.split(" ");
-    const apellidos = usuario.apellidos.split(" ");
-
-    const users_identificacion = await this.dts.getRepository(UsrUsuariosEntity)
-      .find({
-        relations: {
-          persona: true
-        },
-        where: {
-          habilitado: true,
-          eliminado: false,
-          persona: {
-            identificacion: usuario.identificacion
-          }
-        }
-      });
-
-    if (users_identificacion.length > 0) {
-      throw new ForbiddenException(`Ya existe un usuario con este misma identificación: ${usuario.identificacion}`);
-    }
-
-    let username = ""
-      .concat(nombres.at(0)?.substring(0, 1) || "")
-      .concat(apellidos.at(0) || "")
-      .concat(apellidos.length > 1 ? apellidos.at(-1)?.substring(0, 1) || "" : "")
-      .toLowerCase();
-
-    const username_count = async () => {
-      try {
-        return await this.dts.getRepository(UsrUsuariosEntity)
-          .countBy({ username: username });
-      } catch (error) {
-        throw new InternalServerErrorException("Error al verificar el usuario", {
-          cause: error
-        });
-      }
-    }
-
-    const count = await username_count();
-
-    if (count > 0) {
-      username = `${username}${count + 1}`;
-    }
-
     try {
+      const nombres = usuario.nombres.split(" ");
+      const apellidos = usuario.apellidos.split(" ");
+
+      const exists_identification = await this.dts.getRepository(UsrUsuariosEntity)
+        .createQueryBuilder("usuario")
+        .innerJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+        .where("usuario.eliminado = false and usuario.habilitado = true")
+        .andWhere("persona.identificacion = :identificacion", { identificacion: usuario.identificacion })
+        .getExists();
+
+      if (exists_identification) {
+        throw new BadRequestException(`IDENTIFICATION_ALLREADY_EXISTS`);
+      }
+
+      const exists_email = await this.dts.getRepository(UsrUsuariosEntity)
+        .createQueryBuilder("usuario")
+        .innerJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+        .where("usuario.eliminado = false and usuario.habilitado = true")
+        .andWhere("persona.correo = :correo", { correo: usuario.correo })
+        .getExists();
+
+      if (exists_email) {
+        throw new BadRequestException("EMAIL_ALLREADY_EXISTS");
+      }
+
+      let username = ""
+        .concat(nombres.at(0)?.substring(0, 1) || "")
+        .concat(apellidos.at(0) || "")
+        .concat(apellidos.length > 1 ? apellidos.at(-1)?.substring(0, 1) || "" : "")
+        .toLowerCase();
+
+      const count = await this.dts.getRepository(UsrUsuariosEntity)
+        .countBy({ username: username });
+
+      if (count > 0) {
+        username = `${username}${count + 1}`;
+      }
+
       await this.dts.transaction(async (transaction) => {
         const usr_usuario = await transaction.save(UsrUsuariosEntity, {
           estado_id: UserState.ACTIVO,
@@ -128,28 +123,35 @@ export class UsuariosService {
           creado_por: session.usuario?.id
         });
       });
-    } catch (error) {
-      throw new InternalServerErrorException("Ocurrio un error al guardar el usuario", {
-        cause: error
-      });
-    }
 
-    this.emailService.sendMail({
-      to: usuario.correo,
-      subject: "Credenciales de acceso a la plataforma Agente IA",
-      template: {
-        name: "credentials",
-        local: {
-          nombre_usuario: usuario.nombres.split(" ").at(0),
-          usuario: username,
-          password: usuario.identificacion,
-          url: this.configsService.get<string>("cors.origin")
+      this.emailService.sendMail({
+        to: usuario.correo,
+        subject: "Credenciales de acceso a la plataforma Agente IA",
+        template: {
+          name: "credentials",
+          local: {
+            nombre_usuario: usuario.nombres.split(" ").at(0),
+            usuario: username,
+            password: usuario.identificacion,
+            url: this.configsService.get<string>("cors.origin")
+          }
         }
-      }
-    });
+      });
 
-    return {
-      message: "¡Usuario creado exitosamente!"
+      return {
+        message: "SUCCESSFULL_CREATED_USER"
+      }
+    }
+    catch (httpError) {
+      if (httpError instanceof HttpException) {
+        throw new HttpException(httpError.message, httpError.getStatus(), {
+          cause: httpError.cause
+        })
+      }
+
+      throw new InternalServerErrorException("INTERNAL_SERVER_ERROR", {
+        cause: httpError
+      });
     }
   }
 

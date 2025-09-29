@@ -3,6 +3,7 @@ import { JwtStrategy } from '@config/jwt-strategy/jwt-strategy';
 import { ProyectosModule } from './proyectos/proyectos.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { JwtAuthGaurd } from 'src/guards/jwt-auth.guard';
+import { BandejaModule } from './bandeja/bandeja.module';
 import { ConfigsModule } from '@config/configs.module';
 import { MenMenusModule } from './menus/menus.modules';
 import { ThrottlerGuard } from '@nestjs/throttler';
@@ -20,6 +21,7 @@ import { Module } from '@nestjs/common';
     RolesModule,
     AuthModule,
     ProyectosModule,
+    BandejaModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
