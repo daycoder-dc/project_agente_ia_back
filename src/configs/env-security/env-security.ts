@@ -14,8 +14,8 @@ export default () => ({
     port: parseInt(process.env.DATABASE_PORT || "5432", 10),
     username: process.env.DATABASE_USERNAME || 'postgres',
     password: process.env.DATABASE_PASSWORD || 'postgres',
-    name: process.env.DATABASE_NAME || 'test',
-    sync: JSON.parse(process.env.DATABASE_SYNC || "false")
+    name: process.env.DATABASE_NAME || 'CE-IA',
+    sync: JSON.parse(process.env.DATABASE_SYNC || "true")
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'S3gur1d4d?',

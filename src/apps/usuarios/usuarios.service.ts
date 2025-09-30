@@ -24,21 +24,18 @@ export class UsuariosService {
   async findAll() {
     try {
       return await this.dts.getRepository(UsrUsuariosEntity)
-        .createQueryBuilder("u")
-        .leftJoinAndSelect("u.persona", "pr")
-        .leftJoinAndSelect("pr.rol", "rl")
-        .leftJoinAndSelect("pr.proyecto", "py")
-        .leftJoinAndSelect("u.estado", "es")
+        .createQueryBuilder("usuario")
+        .leftJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+        .leftJoinAndSelect("persona.rol", "rol", "rol.eliminado = false and rol.habilitado = true")
+        .leftJoinAndSelect("persona.proyecto", "proyecto", "proyecto.eliminado = false and proyecto.habilitado = true")
+        .leftJoinAndSelect("usuario.estado", "estado")
         .select([
-          "u.id", "u.username","u.habilitado", "u.eliminado", "u.fecha_sistema",
-          "pr.id", "pr.nombres", "pr.apellidos", "pr.identificacion",
-          "pr.correo", "pr.editado_por", "pr.fecha_editado", "pr.sexo_id",
-          "rl.id", "rl.nombre", "py.id", "py.nombre", "es.id", "es.nombre"
+          "usuario.id", "usuario.username","usuario.habilitado", "usuario.eliminado", "usuario.fecha_sistema",
+          "persona.id", "persona.nombres", "persona.apellidos", "persona.identificacion",
+          "persona.correo", "persona.editado_por", "persona.fecha_editado", "persona.sexo_id",
+          "rol.id", "rol.nombre", "proyecto.id", "proyecto.nombre", "estado.id", "estado.nombre"
         ])
-        .where("u.eliminado = false")
-        .andWhere("pr.eliminado = false")
-        .andWhere("rl.eliminado = false and rl.habilitado = true")
-        .andWhere("py.eliminado = false and py.habilitado = true")
+        .where("usuario.eliminado = false")
         .getMany()
     } catch (error) {
       console.error(error);
@@ -52,13 +49,11 @@ export class UsuariosService {
     try {
       const query = this.dts.getRepository(UsrUsuariosEntity)
         .createQueryBuilder("usuario")
-        .leftJoinAndSelect("usuario.persona", "persona")
-        .leftJoinAndSelect("persona.rol", "rol")
-        .leftJoinAndSelect("persona.proyecto", "proyecto")
+        .leftJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+        .leftJoinAndSelect("persona.rol", "rol", "rol.eliminado = false and rol.habilitado = true")
+        .leftJoinAndSelect("persona.proyecto", "proyecto", "proyecto.eliminado = false and proyecto.habilitado = true")
         .leftJoinAndSelect("usuario.estado", "estado")
-        .where("usuario.eliminado = false ")
-        .andWhere("persona.eliminado = false")
-        .andWhere("proyecto.eliminado = false and proyecto.habilitado = true");
+        .where("usuario.eliminado = false")
 
       return this.odataService.parseQuery(query, odata).getOne();
     } catch (error) {
@@ -127,9 +122,9 @@ export class UsuariosService {
           apellidos: usuario.apellidos,
           identificacion: usuario.identificacion,
           correo: usuario.correo,
-          rol_id: usuario.rol_id,
-          proyecto_id: usuario.proyecto_id,
-          sexo_id: usuario.sexo_id,
+          rol_id: usuario?.rol_id,
+          proyecto_id: usuario?.proyecto_id,
+          sexo_id: usuario?.sexo_id,
           creado_por: session.usuario?.id
         });
       });

@@ -1,12 +1,16 @@
-import { ForbiddenException, HttpStatus, Injectable, InternalServerErrorException, UnauthorizedException } from "@nestjs/common";
+import {BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable,
+  InternalServerErrorException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { COOKIE_LOGIN, COOKIE_LOGOUT } from "@app/usuarios/usuarios.constants";
 import { UsrUsuariosEntity } from "@app/usuarios/entity/usr_usuarios.entity";
+import { UserContext, UserState } from "@app/usuarios/usuarios.enum";
 import { UsuariosService } from "@app/usuarios/usuarios.service";
-import { UserContext } from "@app/usuarios/usuarios.enum";
+import { EmailsService } from "@shared/emails/emails.service";
+import { AuthRecovery } from "./dto/auth-recovery.dto";
 import { AuthUpdateDto } from "./dto/auth-update.dto";
 import { AuthDto } from "./dto/auth-usuario.dto";
 import { Request, Response } from "express";
 import { JwtService } from "@nestjs/jwt";
+import randomNumber from "random-number";
 import { DataSource } from "typeorm";
 import bcryt from "bcrypt";
 
@@ -15,16 +19,18 @@ export class AuthService {
   constructor(
     private readonly dts: DataSource,
     private readonly jwt: JwtService,
-    private readonly usuarioService: UsuariosService
+    private readonly usuarioService: UsuariosService,
+    private readonly emailService: EmailsService
   ) { }
 
   async login(auth: AuthDto, res: Response, session: Record<string, any>) {
     const filter = `$.username eq ${auth.username}`;
     const select = [
       "$.id", "$.password", "$.habilitado", "$.username", "$.estado_id",
-      "$.actualiza_password", "$.contexto", "persona.nombres",
-      "persona.apellidos", "persona.identificacion",
-      "persona.correo", "persona.rol_id", "persona.proyecto_id"
+      "$.actualiza_password", "$.contexto", "$.is_admin", "$.intentos_login",
+      "$.fecha_bloqueo_login", "persona.nombres", "persona.apellidos",
+      "persona.identificacion", "persona.correo", "persona.rol_id",
+      "persona.proyecto_id"
     ].join(",");
 
     const usuarioEnt = await this.usuarioService.findOne({ filter, select });
@@ -37,10 +43,68 @@ export class AuthService {
       throw new ForbiddenException("USER_INACTIVE");
     }
 
-    const isMatch = await bcryt.compare(auth.password, usuarioEnt.password);
+    if (usuarioEnt.fecha_bloqueo_login != null) {
+      const lockDateUntil = Date.parse(usuarioEnt.fecha_bloqueo_login);
+      const currentDate = Date.now();
 
+      if (currentDate <= lockDateUntil) {
+        throw new UnauthorizedException("BLOCKED_ACCOUNT", {
+          cause: {
+            lockDateUntil: usuarioEnt.fecha_bloqueo_login
+          }
+        });
+      }
+      else {
+        await this.dts.transaction(async (transaction) => {
+          await transaction.update(UsrUsuariosEntity, { id: usuarioEnt.id }, {
+            estado_id: UserState.ACTIVO,
+            intentos_login: 0,
+            fecha_bloqueo_login: null
+          });
+        });
+      }
+    }
+
+    const isMatch = bcryt.compareSync(auth.password, usuarioEnt.password);
+
+    /** Intentos de login */
     if (isMatch == false) {
-      throw new UnauthorizedException("LOGIN_INCORRECT");
+      const date = new Date();
+      const intents = usuarioEnt.intentos_login + 1;
+
+      const data: Record<string, any> = {
+        intentos_login: intents,
+        actualiza_password: false
+      };
+
+      if (intents == 3) {
+        date.setMinutes(date.getMinutes() + 30);
+        data["estado_id"] = UserState.BLOQUEADO;
+        data["fecha_bloqueo_login"] = date.toISOString();
+
+        this.emailService.sendMail({
+          to: usuarioEnt.persona.correo,
+          subject: "Bloqueo de cuenta",
+          template: {
+            name: "login-blocked",
+            local: {
+              nombre: usuarioEnt.persona.nombres.split(" ").at(0),
+              fecha_desbloqueo: date.toLocaleString("ES-CO")
+            }
+          }
+        });
+      }
+
+      await this.dts.transaction(async (transaction) => {
+        await transaction.update(UsrUsuariosEntity, { id: usuarioEnt.id }, data);
+      });
+
+      throw new UnauthorizedException("LOGIN_INCORRECT", {
+        cause: {
+          intents: intents,
+          lockDateUntil: data["fecha_bloqueo_login"] || null
+        }
+      });
     }
 
     /** Verficación de la actualización de contraseña */
@@ -67,6 +131,7 @@ export class AuthService {
       id: usuarioEnt.id,
       username: usuarioEnt.username,
       estado: usuarioEnt.estado_id,
+      is_admin: usuarioEnt.is_admin,
       nombres: usuarioEnt.persona.nombres,
       apellidos: usuarioEnt.persona.apellidos,
       identificacion: usuarioEnt.persona.identificacion,
@@ -85,7 +150,7 @@ export class AuthService {
     res.clearCookie("vendetta");
     res.clearCookie("eccentric");
 
-    return { status: HttpStatus.OK }
+    return { message: "LOGOUT_SUCCESSFULL" }
   }
 
   async getUserInfo(session: Record<string, any>) {
@@ -114,15 +179,23 @@ export class AuthService {
       throw new UnauthorizedException("LOGIN_INCORRECT");
     }
 
+    if (usuarioEnt.actualiza_password == false) {
+      throw new UnauthorizedException("UPDATE_PASSWORD_UNAUTHORIZED");
+    }
+
+    if (usuarioEnt.contexto != "LOGIN") {
+      throw new UnauthorizedException("UPDATEF_PASSWORD_UNAUTHORIZED");
+    }
+
     try {
       await this.dts.transaction(async (transaction) => {
         const data = {
-          password: bcryt.hashSync(auth.new_password,10),
+          password: bcryt.hashSync(auth.new_password, 10),
           actualiza_password: false,
-          contexto: ""
+          contexto: null
         };
 
-        await transaction.update(UsrUsuariosEntity,{ id: usuarioEnt.id }, data);
+        await transaction.update(UsrUsuariosEntity, { id: usuarioEnt.id }, data);
       })
     } catch (error) {
       throw new InternalServerErrorException("FAILED_UPDATE_PASSWORD", {
@@ -159,6 +232,196 @@ export class AuthService {
 
     return {
       message: "LOGIN_SUCCESSFULL"
+    }
+  }
+
+  async confirmEmail(email: string) {
+    try {
+      const usuarioEnt = await this.dts.getRepository(UsrUsuariosEntity)
+        .createQueryBuilder("usuario")
+        .leftJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+        .where("usuario.eliminado = false and usuario.habilitado = true")
+        .andWhere("persona.correo = :email", { email })
+        .getOne();
+
+      if (!usuarioEnt) {
+        throw new NotFoundException("EMAIL_NOT_VALID");
+      }
+
+      if (usuarioEnt.fecha_bloqueo_recovery != null) {
+        const lockDateUntil = Date.parse(usuarioEnt.fecha_bloqueo_recovery);
+        const currentDate = Date.now();
+
+        if (currentDate <= lockDateUntil) {
+          throw new UnauthorizedException("BLOCKED_ACCOUNT", {
+            cause: {
+              lockDateUntil: usuarioEnt.fecha_bloqueo_recovery
+            }
+          });
+        }
+        else {
+          await this.dts.transaction(async (transaction) => {
+            await transaction.update(UsrUsuariosEntity, { id: usuarioEnt.id }, {
+              estado_id: UserState.ACTIVO,
+              intentos_recovery: 0,
+              fecha_bloqueo_recovery: null
+            });
+          });
+        }
+      }
+
+      const codigo = randomNumber({ min: 1111, max: 9999, integer: true });
+
+      await this.dts.transaction(async (transaction) => {
+        await transaction.update(UsrUsuariosEntity, { id: usuarioEnt.id }, {
+          codigo: String(codigo),
+          contexto: "RECOVERY"
+        })
+      });
+
+      await this.emailService.sendMail({
+        to: email,
+        subject: "Restablecimiento de contraseña",
+        template: {
+          name: "verify-code",
+          local: {
+            nombre_usuario: usuarioEnt.persona.nombres.split(" ").at(0),
+            codigo_verificacion: String(codigo).split("")
+          }
+        }
+      });
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw new HttpException(error.message, error.getStatus(), {
+          cause: error.cause
+        });
+      }
+
+      throw new InternalServerErrorException("INTERNAL_SERVER_ERROR", {
+        cause: error
+      });
+    }
+  }
+
+  async confirmCode(email: string, code: string) {
+    try {
+      const usuarioEnt = await this.dts.getRepository(UsrUsuariosEntity)
+        .createQueryBuilder("usuario")
+        .leftJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+        .where("usuario.eliminado = false")
+        .andWhere("persona.correo = :correo", { correo: email })
+        .getOne();
+
+      if (usuarioEnt == null) {
+        throw new UnauthorizedException("EMAIL_NOT_VALID");
+      }
+
+      if (usuarioEnt.codigo != code) {
+        const fecha = new Date();
+        const intentos = usuarioEnt.intentos_recovery + 1;
+
+        const data: Record<string, any> = {
+          intentos_recovery: intentos,
+          actualiza_password: false
+        }
+
+        if (intentos == 3) {
+          fecha.setMinutes(fecha.getMinutes() + 30);
+          data['estado_id'] = UserState.BLOQUEADO;
+          data['fecha_bloqueo_recovery'] = fecha.toISOString();
+        }
+
+        await this.dts.transaction(async (transaction) => {
+          await transaction.update(UsrUsuariosEntity, {
+            id: usuarioEnt.id
+          }, data);
+        });
+
+        throw new HttpException("TOKEN_NOT_VALID", HttpStatus.BAD_REQUEST, {
+          cause: {
+            intents: intentos,
+            lockDateUntil: fecha.toISOString()
+          }
+        });
+      }
+
+      await this.dts.transaction(async (transaction) => {
+        await transaction.update(UsrUsuariosEntity, {
+          id: usuarioEnt.id
+        }, {
+          estado_id: UserState.ACTIVO,
+          actualiza_password: true,
+          intentos_recovery: 0,
+          fecha_bloqueo_recovery: null,
+          codigo: null,
+        });
+      });
+    }
+    catch (httpError) {
+      if (httpError instanceof HttpException) {
+        throw new HttpException(httpError.message, httpError.getStatus(), {
+          cause: httpError.cause
+        });
+      }
+
+      console.error(httpError);
+      throw new InternalServerErrorException("INTERNAL_SERVER_ERROR", {
+        cause: httpError
+      });
+    }
+  }
+
+  async recoveryPassword(dto:AuthRecovery) {
+    try {
+      const usuarioEnt = await this.dts.getRepository(UsrUsuariosEntity)
+        .createQueryBuilder("usuario")
+        .leftJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+        .addSelect("usuario.password")
+        .where("usuario.eliminado = false and usuario.habilitado = true")
+        .andWhere("persona.correo = :correo", { correo: dto.email })
+        .getOne();
+
+      if (!usuarioEnt) {
+        throw new NotFoundException("EMAIL_NOT_VALID");
+      }
+
+      if (usuarioEnt.actualiza_password == false) {
+        throw new UnauthorizedException("RECOVERY_UNAUTHORIZED");
+      }
+
+      if (usuarioEnt.contexto != "RECOVERY") {
+        throw new UnauthorizedException("RECOVERY_UNAUTHORIZED");
+      }
+
+      const old_password = usuarioEnt.password;
+
+      if (bcryt.compareSync(dto.password, old_password)) {
+        throw new BadRequestException("PASSWORD_NOT_ALLOWED");
+      }
+
+      await this.dts.transaction(async (transaction) => {
+        await transaction.update(UsrUsuariosEntity, { id: usuarioEnt.id }, {
+          password: bcryt.hashSync(dto.password, 10),
+          actualiza_password: false,
+          contexto: null
+        })
+      });
+
+      return {
+        message: "UPDATE_PASSWORD_SUCCESSFULL"
+      }
+    }
+    catch (httpError) {
+      if (httpError instanceof HttpException) {
+        throw new HttpException(httpError.message, httpError.getStatus(), {
+          cause: httpError.cause
+        });
+      }
+
+      console.error(httpError);
+      throw new InternalServerErrorException("INTERNAL_SERVER_ERROR", {
+        cause: httpError
+      });
     }
   }
 }

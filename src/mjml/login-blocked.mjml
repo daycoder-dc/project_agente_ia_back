@@ -1,0 +1,57 @@
+<mjml>
+  <mj-head>
+    <mj-attributes>
+      <mj-all font-family="Colombri, sans-serif" color="#555" font-size="14px" />
+    </mj-attributes>
+  </mj-head>
+
+  <mj-body background-color="#f2f2f2">
+    <mj-wrapper background-color="#fff" padding="0">
+      <!-- Encabezado -->
+      <mj-section background-color="#7fd6cc" padding="20px" border-radius="12px">
+        <mj-column>
+          <mj-text align="center" font-size="32px" font-weight="bold" color="#fff">
+            ISES - AGENTE IA
+          </mj-text>
+        </mj-column>
+      </mj-section>
+
+      <!-- cuerpo -->
+      <mj-section padding="20px 30px" padding-bottom="0">
+        <mj-column>
+          <mj-text font-size="18px" font-weight="bold" color="#333" align="center">
+            Hola, {{nombre}}
+          </mj-text>
+
+          <mj-text>
+            Por motivos de seguridad, su cuenta ha sido bloqueada después de tres (3) intentos fallidos de inicio de sesión.
+          </mj-text>
+
+          <mj-text>
+            El bloqueo tendrá una duración de 30 minutos a partir de la recepción de este correo.
+          </mj-text>
+
+          <mj-text>
+            La cuenta se desbloqueará automáticamente el <b>{{fecha_desbloqueo}}</b>.
+          </mj-text>
+
+          <mj-image width="80px" align="center" src="https://i.postimg.cc/PfpZ8w7Y/warn-icon.png" alt="alerta" />
+        </mj-column>
+      </mj-section>
+
+      <!-- Footer -->
+      <mj-section background-color="#7fd6cc" padding="5px" border-radius="12px">
+        <mj-column>
+          <mj-text font-size="12px" align="center" color="#fff">
+            Este mensaje de correo se le ha enviado de forma automática. Por favor, no
+            intente enviar correos a la dirección de este mensaje.
+          </mj-text>
+          <mj-text align="center" font-size="12px">
+            <img src="https://sig.ises.com.co/sig4/assets/img/favicon.ico" width="16" height="16" style="vertical-align:middle; margin-right:2px">
+            <a href="https://ises.com.co" style="color:#fff;font-style:italic">www.ises.com.co</a>
+          </mj-text>
+        </mj-column>
+      </mj-section>
+    </mj-wrapper>
+  </mj-body>
+</mjml>

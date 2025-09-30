@@ -22,6 +22,9 @@ import { Module } from "@nestjs/common";
         logger: "file",
         autoLoadEntities: true,
         schema: 'public',
+        ssl: {
+          rejectUnauthorized: false
+        }
       })
     })
   ],

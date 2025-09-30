@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { BadRequestException, Injectable, InternalServerErrorException, UnauthorizedException } from "@nestjs/common";
+import { RpPermisosEntity } from "@app/roles/entity/rp_permisos.entity";
 import { MenRelacionesEntity } from "./entity/men_relaciones.entity";
+import { ODataQueryDto, OdataService } from "@shared/odata";
 import { MenMenusEntity } from "./entity/men_menus.entity";
 import { EditarMenuDto } from "./dto/editar-menu";
 import { CrearMenuDto } from "./dto/crear-menu";
@@ -8,52 +10,12 @@ import { DataSource } from "typeorm";
 
 @Injectable()
 export class MenusService {
-  constructor (
+  constructor(
     private readonly dts: DataSource,
-  ) {}
+    private readonly odataService: OdataService
+  ) { }
 
-  async access(session:Record<string, any>) {
-    try {
-      const items = new Array<MenuType>();
-      const menus = await this.findAll();
-      const relaciones = await this.dts.getRepository(MenRelacionesEntity)
-      .findBy({ eliminado: false });
-
-      const map = new Map<number, MenuType>(menus.map(it => [it.id, {
-        id: it.id,
-        label: it.nombre,
-        orden: it.orden,
-        visible: it.visible,
-        base: it.base,
-        icon: it.icono,
-        path: it.ruta,
-        items: []
-      }]));
-
-      for (const { padre_menu_id, hijo_menu_id } of relaciones) {
-        const padre = map.get(padre_menu_id);
-        const hijo = map.get(hijo_menu_id);
-
-        if (padre && hijo) {
-          padre.items?.push(hijo);
-        }
-      }
-
-      const hijos = new Set(relaciones.map(it => it.hijo_menu_id));
-
-      for (const item of map.values()) {
-        if (!hijos.has(item.id)) {
-          items.push(item);
-        }
-      }
-
-      return items;
-    } catch (error) {
-      throw new InternalServerErrorException("Ocurrio un error al obtener el menu", {
-        cause: error
-      })
-    }
-  }
+  // Métodos para las rutas publicas -----------------------------------
 
   async findAll() {
     try {
@@ -69,13 +31,13 @@ export class MenusService {
     }
   }
 
-  async findOne(id: number) {
+  async findOne(odata: ODataQueryDto) {
     try {
-      return await this.dts.getRepository(MenMenusEntity)
-        .findOneBy({
-          eliminado: false,
-          id: id
-        })
+      const query = await this.dts.getRepository(MenMenusEntity)
+        .createQueryBuilder("menu")
+        .where("menu.eliminado = false")
+
+      return this.odataService.parseQuery(query, odata).getOne();
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error al consultar los menus", {
         cause: error
@@ -85,7 +47,7 @@ export class MenusService {
 
   async create(menu: CrearMenuDto[]) {
     return this.dts.transaction(async (transaction) => {
-      const dt_res:Record<string, any>[] = [];
+      const dt_res: Record<string, any>[] = [];
 
       try {
         const recursive_menu = async (items: CrearMenuDto[], res_items: Record<string, any>[], padre_id?: number) => {
@@ -169,5 +131,130 @@ export class MenusService {
         throw new InternalServerErrorException("Ocurrio un error al editar el menú");
       }
     });
+  }
+
+  // Método paras las rutas privadas ---------------------------------
+
+  async getMenusAccess(session: Record<string, any>) {
+    try {
+      const menu_permisos = await this.getMenuPermisos(session);
+      const relaciones = await this.getMenusRelaciones();
+      const menus = await this.findAll();
+
+      const menus_child = new Set(relaciones.map(it => it.hijo_menu_id));
+      const menu_map = new Map<number, MenuType>();
+      const menu_array = new Array<MenuType>();
+
+      menus.forEach(menu => {
+        const permiso = menu_permisos.find(item => item.menu_id == menu.id);
+
+        if (permiso) {
+          menu_map.set(menu.id, {
+            id: menu.id,
+            nombre: menu.nombre,
+            orden: menu.orden,
+            visible: menu.visible,
+            base: menu.base,
+            icon: menu.icono,
+            path: menu.ruta,
+            permisos: {
+              ver: permiso.p_ver,
+              crear: permiso.p_crear,
+              editar: permiso.p_editar,
+              eliminar: permiso.p_eliminar
+            },
+            submenu: []
+          });
+        }
+      });
+
+      relaciones.forEach(relacion => {
+        const padre = menu_map.get(relacion.padre_menu_id);
+        const hijo = menu_map.get(relacion.hijo_menu_id);
+
+        if (padre && hijo) padre.submenu.push(hijo);
+      });
+
+      for (const item of menu_map.values()) {
+        if (!menus_child.has(item.id)) {
+          menu_array.push(item);
+        }
+      }
+
+      return menu_array;
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException("Ocurrio un error al obtener el menu", {
+        cause: error
+      })
+    }
+  }
+
+  async getMenuPermisos(session: Record<string, any>) {
+    const permisos = await this.dts.getRepository(RpPermisosEntity)
+      .createQueryBuilder("permiso")
+      .leftJoinAndSelect("permiso.rol", "rol")
+      .leftJoinAndSelect("rol.persona", "persona")
+      .leftJoinAndSelect("persona.usuario", "usuario")
+      .select([
+        "permiso.id", "permiso.menu_id", "permiso.p_ver", "permiso.p_crear",
+        "permiso.p_editar", "permiso.p_eliminar", "permiso.visible"
+      ])
+      .where("usuario.id = :id", { id: session.usuario.id })
+      .andWhere("permiso.eliminado = false")
+      .andWhere("rol.eliminado = false and rol.habilitado = true")
+      .getMany();
+
+    const menus = await this.dts.getRepository(MenMenusEntity)
+      .createQueryBuilder("menu")
+      .where("menu.eliminado = false")
+      .getMany();
+
+    /** acceso especial para los admins sin roles y permisos */
+    if (session.usuario.is_admin) {
+      if (permisos.length == 0) {
+        return menus.map(item => ({
+          menu_id: item.id,
+          visible: true,
+          p_ver: true,
+          p_crear: true,
+          p_editar: true,
+          p_eliminar: true
+        }));
+      }
+    }
+
+    const menus_base = menus.filter(item => item.base == true).map(item => ({
+      menu_id: item.id,
+      visible: true,
+      p_ver: true,
+      p_crear: true,
+      p_editar: true,
+      p_eliminar: true
+    }));
+
+    return menus_base.concat(permisos);
+  }
+
+  async getMenusRelaciones() {
+    return await this.dts.getRepository(MenRelacionesEntity)
+      .createQueryBuilder("relacion")
+      .select(["relacion.padre_menu_id", "relacion.hijo_menu_id"])
+      .where("relacion.eliminado = false")
+      .getMany();
+  }
+
+  async verfy(path: string, session: Record<string, any>) {
+    const menu = await this.findOne({ filter: `$.ruta eq ${path}` });
+
+    if (menu) {
+      const permisos = await this.getMenuPermisos(session);
+
+      for (const permiso of permisos) {
+        if (permiso.menu_id == menu.id && permiso.visible == false) {
+          throw new UnauthorizedException("RESOURCE_NOT_ACCESIBLE");
+        }
+      }
+    }
   }
 }

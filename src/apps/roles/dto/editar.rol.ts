@@ -12,6 +12,11 @@ export class EditarPermisoDto {
 
   @ApiProperty()
   @IsOptional()
+  @IsBoolean()
+  visible: boolean;
+
+  @ApiProperty()
+  @IsOptional()
   @IsInt()
   menu_id?: number;
 

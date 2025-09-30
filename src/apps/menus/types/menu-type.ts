@@ -1,10 +1,16 @@
 export type MenuType = {
   id: number;
-  label: string;
+  nombre: string;
   orden: number;
   visible: boolean;
   base: boolean;
   icon?: string;
   path?: string;
-  items?: MenuType[];
+  permisos: {
+    ver: boolean;
+    crear: boolean;
+    editar: boolean;
+    eliminar: boolean;
+  }
+  submenu: MenuType[];
 }

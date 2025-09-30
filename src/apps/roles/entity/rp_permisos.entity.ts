@@ -2,7 +2,7 @@ import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "t
 import { MenMenusEntity } from "@app/menus/entity/men_menus.entity";
 import { RpRolesEntity } from "@app/roles/entity/rp_roles.entity";
 
-@Entity({ name: "rp_permisos", schema: "mod_administracion" })
+@Entity({ name: "rp_permisos", schema: "hla_adm" })
 export class RpPermisosEntity {
   @PrimaryGeneratedColumn()
   id: number;
@@ -12,6 +12,9 @@ export class RpPermisosEntity {
 
   @Column({ type: "int4", nullable: false })
   menu_id: number;
+
+  @Column({ type: "bool", nullable: true })
+  visible: boolean;
 
   @Column({ type: "bool", nullable: true, default: false })
   p_ver: boolean;

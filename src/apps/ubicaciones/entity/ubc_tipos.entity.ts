@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from "typeorm";
 
-@Entity({ schema: 'mod_administracion', name: 'ubc_tipos'})
+@Entity({ schema: 'hla_adm', name: 'ubc_tipos'})
 export class UbcTiposEntity {
   @PrimaryGeneratedColumn()
   id: number;

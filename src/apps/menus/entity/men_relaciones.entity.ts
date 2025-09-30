@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import { MenMenusEntity } from "@app/menus/entity/men_menus.entity";
 
-@Entity({ name: "men_relaciones", schema: "mod_administracion", })
+@Entity({ name: "men_relaciones", schema: "hla_adm", })
 export class MenRelacionesEntity {
   @PrimaryGeneratedColumn()
   id: number;
