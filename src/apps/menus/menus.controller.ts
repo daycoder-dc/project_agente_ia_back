@@ -14,7 +14,6 @@ export class MenusController {
   @ApiResponse({ status: 200 })
   @Get("all")
   async findAll() {
-    console.log("OK");
     return this.menusService.findAll();
   }
 

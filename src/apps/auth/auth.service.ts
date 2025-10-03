@@ -30,7 +30,7 @@ export class AuthService {
       "$.actualiza_password", "$.contexto", "$.is_admin", "$.intentos_login",
       "$.fecha_bloqueo_login", "persona.nombres", "persona.apellidos",
       "persona.identificacion", "persona.correo", "persona.rol_id",
-      "persona.proyecto_id"
+      "proyecto.id", "proyecto.nombre"
     ].join(",");
 
     const usuarioEnt = await this.usuarioService.findOne({ filter, select });
@@ -137,7 +137,10 @@ export class AuthService {
       identificacion: usuarioEnt.persona.identificacion,
       correo: usuarioEnt.persona.correo,
       rol_id: usuarioEnt.persona.rol_id,
-      proyecto_id: usuarioEnt.persona.proyecto_id
+      proyecto: {
+        id: usuarioEnt.persona.proyecto.id,
+        nombre: usuarioEnt.persona.proyecto.nombre
+      }
     };
 
     return {
