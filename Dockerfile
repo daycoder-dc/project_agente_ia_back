@@ -1,5 +1,9 @@
-FROM node:22-alpine
+FROM node:22
+
 WORKDIR /app
+
 COPY . .
+
 RUN npm install
-RUN npm start prop
+
+CMD ["node", "dist/main.js", "--env-file", ".env"]

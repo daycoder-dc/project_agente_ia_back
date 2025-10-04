@@ -38,5 +38,8 @@ export default () => ({
       user: process.env.SMTP_USER || "",
       pass: process.env.SMTP_PASS || ""
     }
+  },
+  gemeni: {
+    api_key: process.env.GEMINI_API_KEY
   }
 });
