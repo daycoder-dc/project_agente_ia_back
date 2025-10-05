@@ -9,7 +9,10 @@ export class PqrCasoEntity {
   clasificacion: string;
   desicion: string;
   pqr_cargada: boolean;
-  url_archivo: string;
+  pqr_url: string;
+  pqr_palabras: string;
+  carta_proyectada: boolean;
+  cartar_url: string;
   estado_id: number;
   eliminado: boolean;
   fecha_systema: string;
@@ -37,6 +40,24 @@ export class PqrHistorialEntity {
   id: number;
   caso_id: number;
   estado_id: number;
+  eliminado: boolean;
+  fecha_sistema: string;
+}
+
+export class PqrChatEntity {
+  id: number;
+  caso_id: number;
+  rol: string; // user | model
+  text: string | null;
+  eliminado: boolean;
+  fecha_sistema: string;
+}
+
+export class PqrChatAnexoEntity {
+  id: number;
+  chat_id: number;
+  nombre: string;
+  url: string;
   eliminado: boolean;
   fecha_sistema: string;
 }
