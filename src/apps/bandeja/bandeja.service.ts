@@ -1,16 +1,25 @@
+import { HttpException, HttpStatus, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { ExcelService } from "@service/excel-service";
 import { IABandejaChat } from "./dto/ia-bandeja-dto";
 import { ConfigService } from "@nestjs/config";
 import { BandejaDto } from "./dto/bandeja.dto";
-import { Injectable } from "@nestjs/common";
-import { GoogleGenAI } from "@google/genai";
+import { HttpService } from "@nestjs/axios";
+import { firstValueFrom } from "rxjs";
 import { DataSource } from "typeorm";
+import { Response } from "express";
+import FormData from "form-data";
+
 
 @Injectable()
 export class BandejaService {
   constructor(
     private readonly dts: DataSource,
-    private readonly configService: ConfigService
+    private readonly config: ConfigService,
+    private readonly excel: ExcelService,
+    private readonly http: HttpService
   ) { }
+
+  private readonly url = "https://broad-exams-trinity-mobiles.trycloudflare.com";
 
   async findAll(session: Record<string, any>) {
     let sql = "";
@@ -53,52 +62,102 @@ export class BandejaService {
     return this.dts.query<BandejaDto[]>(sql);
   }
 
-  async agente_ia(dto: IABandejaChat[]) {
-    const ai = new GoogleGenAI({
-      apiKey: this.configService.get<string>("gemini.api_key")
-    });
+  async agente_ia(dto: IABandejaChat[], session: any) {
+    const endpoint = `${this.url}/chat/text`;
+    const message = dto.at(-1)?.parts.at(0)?.text || "";
+    const request_data = {
+      "message": message,
+      "session_id": session.usuario.chat.session_id,
+      "conversation_history": []
+    };
 
-    const systemInstruction = `
-      1. Eres un Agente de Soporte de Mesa de Ayuda (Help Desk) profesional y empático.
-      2. Tu tarea principal es analizar el historial para clasificar la PQR y determinar la prioridad.
-      3. El campo 'respuesta_agente' DEBE contener la respuesta **directa al cliente** para resolver la PQR o solicitar más información.
-      4. El contenido de 'respuesta_agente' DEBE usar formato Markdown (negritas y listas) para mejor legibilidad.
-      5. Debes responder estrictamente en formato JSON siguiendo el esquema proporcionado. No añadas texto adicional fuera del JSON.
-    `;
+    const response = await firstValueFrom(
+      this.http.post(endpoint, request_data)
+    );
 
-    const analisisSchema = {
-      type: "object",
-      properties: {
-        clasificacion: {
-          type: "string",
-          description: "Clasifica el mensaje en: 'Petición', 'Queja', 'Reclamo' o 'Sugerencia'.",
-        },
-        prioridad: {
-          type: "string",
-          description: "Establece la prioridad como: 'Alta', 'Media' o 'Baja'."
-        },
-        analisis_resumido: {
-          type: "string",
-          description: "Un resumen conciso del problema reportado."
-        },
-        respuesta_agente: {
-          type: "string",
-          description: "La respuesta directa y empática que el agente enviará al cliente para abordar o continuar con la PQR. Debe estar formateada en Markdown (negritas, listas) y enfocarse en la siguiente acción para el cliente."
-        }
-      },
-      required: ["clasificacion", "prioridad", "analisis_resumido", "respuesta_agente"]
+    if (session.usuario.chat.session_id == "") {
+      session.usuario.chat.session_id = response.data.session_id;
     }
 
-    const llm = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: dto,
-      config: {
-        systemInstruction: systemInstruction,
-        responseMimeType: "application/json",
-        responseSchema: analisisSchema
-      }
-    });
+    return {
+      message: response.data?.response
+    };
+  }
 
-    return llm.text;
+  async download_report(res:Response, session:any) {
+    try {
+      const data = await this.findAll(session);
+
+      const report = await this.excel.create({
+        name: "bandeja-reporte",
+        sheets: [
+          {
+            name: "bandeja",
+            table: {
+              title: "BANDEJA DE ENTRADA",
+              columns: [
+                { name: "Radicado Open", width: 30 },
+                { name: "Radicado Mercurio", width: 30 },
+                { name: "Asunto", width: 30 },
+                { name: "Tipología", width: 30 },
+                { name: "NIC", width: 30 },
+                { name: "Día habil", width: 30 },
+                { name: "Fecha de Vencimiento", width: 30 },
+                { name: "Fecha de Radicación", width: 30 },
+                { name: "Resumen del caso", width: 30 },
+                { name: "Estado agente", width: 30 }
+              ],
+              rows: data.map(item => [
+                item.rad_open,
+                item.rad_mercurio,
+                item.asunto,
+                item.tipo_pqr,
+                item.nic,
+                item.dias_habiles,
+                item.fecha_vencimiento,
+                item.fecha_radicacion,
+                item.resumen_caso,
+                item.estado_agente
+              ])
+            }
+          }
+        ]
+      });
+
+      res.setHeader("Content-Type", report.mimeType);
+      res.setHeader("Content-Disposition", `attachment; filename=${report.name}`);
+      res.send(report.buffer);
+    }
+    catch (error) {
+      if (error instanceof HttpException) {
+        throw new HttpException(error.message, error.getStatus(), { cause: error.cause });
+      }
+
+      throw new InternalServerErrorException(error?.toString(), { cause: error });
+    }
+  }
+
+  async get_pqr_info() {
+
+  }
+
+  async load_pqr(file:Express.Multer.File, res: Response, session:any) {
+    const endpoint = `${this.url}/chat`;
+    const form = new FormData();
+
+    form.append("message", "");
+    form.append("session_id", session.usuario.chat.session_id);
+    form.append("file", file.buffer, file.originalname);
+
+    const generate = await firstValueFrom(
+      this.http.post(endpoint, form, {
+        headers: form.getHeaders()
+      })
+    );
+
+    session.usuario.chat.session_id = generate.data.session_id;
+
+    res.status(HttpStatus.OK);
+    res.send(generate.data);
   }
 }
