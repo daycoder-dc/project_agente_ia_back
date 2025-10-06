@@ -140,6 +140,9 @@ export class AuthService {
       proyecto: {
         id: usuarioEnt.persona.proyecto.id,
         nombre: usuarioEnt.persona.proyecto.nombre
+      },
+      chat: {
+        session_id: ""
       }
     };
 

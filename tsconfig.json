@@ -27,7 +27,8 @@
       "@decorator/*": ["./src/decorators/*"],
       "@guards/*": ["./src/guards/*"],
       "@type/*": ["./src/apps/menus/types/*"],
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./src/shared/*"],
+      "@service/*": ["./src/services/*"]
     }
   }
 }

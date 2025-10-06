@@ -1,15 +1,15 @@
-import { JwtTokenModule } from "@config/jwt-token/jwt-token.module";
 import { UsuariosModule } from "@app/usuarios/usuarios.module";
 import { EmailsModule } from "@shared/emails/emails.module";
 import { AuthController } from "./auth.controller";
+import { JwtTokenConfig } from "@config/jwt-token";
 import { AuthService } from "./auth.service";
 import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    JwtTokenModule,
     UsuariosModule,
-    EmailsModule
+    EmailsModule,
+    JwtTokenConfig
   ],
   controllers: [ AuthController ],
   providers: [ AuthService ],
