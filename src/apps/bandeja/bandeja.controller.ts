@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Post, Query, Res, Session, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiExcludeEndpoint, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { BandejaDto, ClientPqrInfoRequestDto } from "./dto/bandeja.dto";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { IABandejaChat } from "./dto/ia-bandeja-dto";
 import { BandejaService } from "./bandeja.service";
+import { BandejaDto } from "./dto/bandeja.dto";
 import type { Response } from "express";
 
 @ApiTags("Bandeja")
@@ -31,13 +31,13 @@ export class BandejaController {
   }
 
   @Get("pqr-info")
-  async pqr_info(@Query() client: ClientPqrInfoRequestDto, @Session() session: any) {
-    return this.service.pqr_info(client, session);
+  async pqr_info(@Query("id") id: number, @Query("table") table: string, @Session() session: any) {
+    return this.service.pqr_info(id, table, session);
   }
 
-  @Post("load-pqr")
+  @Post("pqr-upload")
   @UseInterceptors(FileInterceptor("file"))
-  async load_pqr(@UploadedFile() file:Express.Multer.File, @Res() res: Response, @Session() session: any) {
-    return this.service.load_pqr(file, res, session);
+  async pqr_upload(@UploadedFile() file:Express.Multer.File, @Res({ passthrough: true }) res: Response, @Session() session: any, @Body("data") dto: string) {
+    return this.service.pqr_upload(file, res, session, dto);
   }
 }

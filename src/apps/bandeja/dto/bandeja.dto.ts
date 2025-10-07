@@ -1,4 +1,3 @@
-import { IsInt, IsNotEmpty, IsString } from "class-validator";
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
 
 @ApiSchema({ name: "BandejaResponse" })
@@ -47,18 +46,4 @@ export class BandejaDto {
 
   @ApiProperty()
   correo: string;
-}
-
-
-@ApiSchema({ name: "ClientPqrInfoRequest" })
-export class ClientPqrInfoRequestDto {
-  @ApiProperty({ type: "number" })
-  @IsNotEmpty()
-  @IsInt()
-  id: number;
-
-  @ApiProperty({ type: "string"})
-  @IsNotEmpty()
-  @IsString()
-  table: string;
 }

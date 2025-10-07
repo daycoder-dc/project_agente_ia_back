@@ -2,12 +2,14 @@ import { HttpException, HttpStatus, Injectable, InternalServerErrorException } f
 import { ExcelService } from "@service/excel-service";
 import { IABandejaChat } from "./dto/ia-bandeja-dto";
 import { ConfigService } from "@nestjs/config";
-import { BandejaDto, ClientPqrInfoRequestDto } from "./dto/bandeja.dto";
+import { BandejaDto } from "./dto/bandeja.dto";
 import { HttpService } from "@nestjs/axios";
 import { firstValueFrom } from "rxjs";
 import { DataSource } from "typeorm";
 import { Response } from "express";
 import FormData from "form-data";
+import { PqrCasoEntity } from "./entity/bandeja.entity";
+import { PqrEstados } from "./params/params";
 
 
 @Injectable()
@@ -83,7 +85,7 @@ export class BandejaService {
     };
   }
 
-  async download_report(res:Response, session:any) {
+  async download_report(res: Response, session: any) {
     try {
       const data = await this.findAll(session);
 
@@ -136,17 +138,61 @@ export class BandejaService {
     }
   }
 
-  async pqr_info(client: ClientPqrInfoRequestDto, session: any) {
-    console.log(client);
-    console.log(session);
+  async pqr_info(id: number, table: string, session: any) {
+    try {
+      const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
 
-    return { message: "OK" };
+      const exec_query = () => pqrCasoEntity.createQueryBuilder("pqr")
+        .leftJoinAndSelect("pqr.estado", "estado", "estado.eliminado = false")
+        .select([
+          "pqr.id", "pqr.agente_lectura", "pqr.agente_pclaves", "pqr.agente_clasificacion",
+          "pqr.agente_decision", "pqr.cliente_nombre", "pqr.cliente_nic", "pqr.cliente_direccion",
+          "pqr.cliente_correo", "pqr.pqr_cargada", "pqr.pqr_url", "pqr.carta_proyectada",
+          "pqr.carta_url", "estado.id", "estado.descripcion"
+        ])
+        .where("pqr.eliminado = false")
+        .andWhere("pqr.origen_id = :id and pqr.origen_tabla = :table", { id, table })
+        .getOne();
+
+      const pqr_caso = await exec_query();
+
+      if (pqr_caso == null) {
+        await this.dts.transaction(async (manager) => {
+          await manager.save(PqrCasoEntity, {
+            origen_id: id,
+            origen_tabla: table,
+            estado_id: PqrEstados.PENDIENTE_PDF_PQR
+          });
+        });
+
+        return exec_query();
+      }
+
+      return pqr_caso;
+    }
+    catch (error) {
+      if (error instanceof HttpException) {
+        throw new HttpException(error.message, error.getStatus(), { cause: error.cause });
+      }
+
+      throw new InternalServerErrorException(error?.toString());
+    }
   }
 
-  async load_pqr(file:Express.Multer.File, res: Response, session:any) {
+  async pqr_upload(file: Express.Multer.File, res: Response, session: any, dto: string) {
+    const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
     const api = this.config.get<string>("api.agente");
     const endpoint = `${api}/chat`;
     const form = new FormData();
+    const data = JSON.parse(dto);
+
+    const pqrCaso = await pqrCasoEntity.findOne({
+      where: { id: data.id, eliminado: false }
+    });
+
+    if (pqrCaso == null) {
+      throw new InternalServerErrorException("No se encontró relación pqr");
+    }
 
     form.append("message", "");
     form.append("session_id", session.usuario.chat.session_id);
@@ -160,7 +206,50 @@ export class BandejaService {
 
     session.usuario.chat.session_id = generate.data.session_id;
 
+    const agente = {
+      lectura: generate.data?.processing_data?.claim_summary,
+      clasificacion: `
+        <ol>
+          <li>${generate.data?.processing_data?.classification_result?.claim_category}</li>
+          <li>${generate.data?.processing_data?.classification_result?.claim_subcategory}</li>
+        </ol>
+      `,
+      decision: `
+        <p>${generate.data?.response}</p>
+        <ul>
+          <li>${generate.data?.processing_data?.decision_result?.decision}</li>
+        </ul>
+      `,
+      cliente: {
+        nombre: generate.data?.processing_data?.extraction_data?.nombre_usuario,
+        correo: generate.data?.processing_data?.extraction_data?.email,
+        direccion: generate.data?.processing_data?.extraction_data?.direccion,
+        nic: generate.data?.processing_data?.extraction_data?.nic
+      },
+      pqr: {
+        cargado: true,
+        resaltar: generate.data?.processing_data?.classification_metadata?.keywords_found
+      }
+    };
+
+    await this.dts.transaction(async (manager) => {
+      await manager.update(PqrCasoEntity, {
+        id: data.id
+      }, {
+        agente_lectura: agente.lectura,
+        agente_pclaves: agente.pqr.resaltar,
+        agente_clasificacion: agente.clasificacion,
+        agente_decision: agente.decision,
+        cliente_nombre: agente.cliente.nombre,
+        cliente_nic: agente.cliente.nic,
+        cliente_direccion: agente.cliente.direccion,
+        cliente_correo: agente.cliente.correo,
+        pqr_cargada: true,
+        estado_id: PqrEstados.PROCESADO
+      });
+    });
+
     res.status(HttpStatus.OK);
-    res.send(generate.data);
+    res.send(agente);
   }
 }

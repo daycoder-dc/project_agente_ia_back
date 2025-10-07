@@ -55,3 +55,13 @@ insert into hla_adm.men_relaciones (padre_menu_id, hijo_menu_id) values
 insert into hla_adm.pry_proyectos (id, nombre) values
 (1, 'Afinia'),
 (2, 'Aire');
+
+-- Datos de los pqr
+insert into hla_adm.pqr_estado ("id", "descripcion") values
+(1, 'Pendiente pdf. PQR'),
+(2, 'Procesado'),
+(3, 'Clasificado'),
+(4, 'Pendiente'),
+(5, 'Escalado - IPO'),
+(6, 'Pendiente información'),
+(7, 'Carta proyectada');

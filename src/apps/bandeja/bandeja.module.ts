@@ -1,5 +1,5 @@
+import { PqrCasoEntity, PqrEstadoEntity } from "./entity/bandeja.entity";
 import { BandejaController } from "./bandeja.controller";
-import { PqrCasoEntity } from "./entity/bandeja.entity";
 import { ExcelService } from "@service/excel-service";
 import { BandejaService } from "./bandeja.service";
 import { TypeOrmModule } from "@nestjs/typeorm";
@@ -12,7 +12,8 @@ import { Module } from "@nestjs/common";
     ConfigModule,
     HttpModule,
     TypeOrmModule.forFeature([
-      PqrCasoEntity
+      PqrCasoEntity,
+      PqrEstadoEntity,
     ])
   ],
   controllers: [

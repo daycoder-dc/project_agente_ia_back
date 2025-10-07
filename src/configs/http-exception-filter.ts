@@ -18,6 +18,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     response.status(exception.getStatus()).json({
       error: exception.message,
+      response: exception.getResponse(),
       timestamp: Date.now(),
       path: request.url,
       cause: exception.cause
