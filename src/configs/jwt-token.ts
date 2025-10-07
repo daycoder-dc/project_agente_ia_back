@@ -9,9 +9,9 @@ import { JwtModule } from "@nestjs/jwt";
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         global: true,
-        secret: configService.get("jwt.secret"),
+        secret: configService.get<string>("jwt.secret"),
         signOptions: {
-          expiresIn: configService.get("jwt.expires")
+          expiresIn: configService.get<string>("jwt.expires")
         }
       })
     })
@@ -20,4 +20,4 @@ import { JwtModule } from "@nestjs/jwt";
     JwtModule
   ]
 })
-export class JwtTokenModule {}
+export class JwtTokenConfig {}

@@ -1,5 +1,4 @@
-import { BadRequestException, ForbiddenException,
-  HttpException,
+import { BadRequestException, HttpException,
   Injectable, InternalServerErrorException } from "@nestjs/common";
 import { UsrUsuariosEntity } from "./entity/usr_usuarios.entity";
 import { UsrPersonasEntity } from "./entity/usr_personas.entity";

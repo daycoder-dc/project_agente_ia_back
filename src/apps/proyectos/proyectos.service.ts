@@ -1,7 +1,7 @@
-import { CrearProyectoDto } from "./dto/crear-proyecto.dto";
 import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
-import { DataSource } from "typeorm";
 import { PryProyectosEntity } from "./entity/pry_proyectos.entity";
+import { CrearProyectoDto } from "./dto/crear-proyecto.dto";
+import { DataSource } from "typeorm";
 
 @Injectable()
 export class ProyectosService {
