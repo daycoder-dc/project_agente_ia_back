@@ -1,4 +1,7 @@
 export default () => ({
+  api: {
+    agente: process.env.API_AGENTE
+  },
   server: {
     host: process.env.SERVER_HOST,
     port: parseInt(process.env.SERVER_PORT!, 10),
@@ -48,8 +51,5 @@ export default () => ({
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS
     }
-  },
-  gemeni: {
-    api_key: process.env.GEMINI_API_KEY
   }
 });

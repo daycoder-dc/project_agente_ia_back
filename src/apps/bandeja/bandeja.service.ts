@@ -2,7 +2,7 @@ import { HttpException, HttpStatus, Injectable, InternalServerErrorException } f
 import { ExcelService } from "@service/excel-service";
 import { IABandejaChat } from "./dto/ia-bandeja-dto";
 import { ConfigService } from "@nestjs/config";
-import { BandejaDto } from "./dto/bandeja.dto";
+import { BandejaDto, ClientPqrInfoRequestDto } from "./dto/bandeja.dto";
 import { HttpService } from "@nestjs/axios";
 import { firstValueFrom } from "rxjs";
 import { DataSource } from "typeorm";
@@ -18,8 +18,6 @@ export class BandejaService {
     private readonly excel: ExcelService,
     private readonly http: HttpService
   ) { }
-
-  private readonly url = "https://broad-exams-trinity-mobiles.trycloudflare.com";
 
   async findAll(session: Record<string, any>) {
     let sql = "";
@@ -41,7 +39,7 @@ export class BandejaService {
           'Pendiente pdf' as "estado_agente", 'mercurio_afinia_verbales' as "tabla"
           FROM data_general.mercurio_afinia_verbales  m_afinia_v
         ) as bandeja
-        order by bandeja.fecha_radicacion desc;
+        order by bandeja.fecha_radicacion desc limit 100;
       `;
     }
 
@@ -55,7 +53,7 @@ export class BandejaService {
           'Pendiente pdf' as "estado_agente", 'mercurio_aire_pendientes' as "tabla"
           from data_general.mercurio_aire_pendientes m_aire_p
         ) as bandeja
-        order by bandeja.fecha_radicacion desc;
+        order by bandeja.fecha_radicacion desc limit 100;
       `;
     }
 
@@ -63,7 +61,8 @@ export class BandejaService {
   }
 
   async agente_ia(dto: IABandejaChat[], session: any) {
-    const endpoint = `${this.url}/chat/text`;
+    const api = this.config.get<string>("api.agente");
+    const endpoint = `${api}/chat/text`;
     const message = dto.at(-1)?.parts.at(0)?.text || "";
     const request_data = {
       "message": message,
@@ -137,12 +136,16 @@ export class BandejaService {
     }
   }
 
-  async get_pqr_info() {
+  async pqr_info(client: ClientPqrInfoRequestDto, session: any) {
+    console.log(client);
+    console.log(session);
 
+    return { message: "OK" };
   }
 
   async load_pqr(file:Express.Multer.File, res: Response, session:any) {
-    const endpoint = `${this.url}/chat`;
+    const api = this.config.get<string>("api.agente");
+    const endpoint = `${api}/chat`;
     const form = new FormData();
 
     form.append("message", "");

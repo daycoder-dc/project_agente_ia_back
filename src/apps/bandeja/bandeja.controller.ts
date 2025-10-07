@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Post, Req, Res, Session, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query, Res, Session, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiExcludeEndpoint, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { BandejaDto, ClientPqrInfoRequestDto } from "./dto/bandeja.dto";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { IABandejaChat } from "./dto/ia-bandeja-dto";
 import { BandejaService } from "./bandeja.service";
-import { BandejaDto } from "./dto/bandeja.dto";
 import type { Response } from "express";
 
 @ApiTags("Bandeja")
@@ -31,8 +31,8 @@ export class BandejaController {
   }
 
   @Get("pqr-info")
-  async get_pqr_info() {
-    return this.service.get_pqr_info();
+  async pqr_info(@Query() client: ClientPqrInfoRequestDto, @Session() session: any) {
+    return this.service.pqr_info(client, session);
   }
 
   @Post("load-pqr")
