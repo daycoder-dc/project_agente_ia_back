@@ -65,3 +65,85 @@ insert into hla_adm.pqr_estado ("id", "descripcion") values
 (5, 'Escalado - IPO'),
 (6, 'Pendiente información'),
 (7, 'Carta proyectada');
+
+-- Funciones para consultar tablas mercurio y of
+create or replace function hla_adm.tabla_afinia()
+returns table (
+	id int, rad_open varchar, rad_mercurio varchar, asunto varchar, tipo_pqr varchar,
+	nic varchar, dias_habiles int, fecha_vencimiento date, fecha_radicacion timestamp,
+	resumen_caso text, nombre_reclamante varchar, direccion_fisica varchar, correo varchar,
+	estado_agente varchar, tabla text
+)
+language plpgsql
+as $$
+begin
+	return query
+	select * from (
+	  SELECT m_afinia_p.id, m_afinia_p.rad_open, m_afinia_p.rad_mercurio, m_afinia_p.asunto, m_afinia_p.tipo_pqr,
+	  m_afinia_p.nic, m_afinia_p.dias_habiles, m_afinia_p.fecha_vencimiento, m_afinia_p.fecha_radicacion,
+	  m_afinia_p.observaciones as "resumen_caso", m_afinia_p.nombre_reclamante,
+	  m_afinia_p.direccion_notificacion_1  as "direccion_fisica", m_afinia_p.email as "correo",
+	  coalesce(pe.descripcion, 'Pendiente pdf. PQR') as "estado_agente", 'mercurio_afinia_pendientes' as "tabla"
+	  FROM data_general.mercurio_afinia_pendientes m_afinia_p
+	  left join hla_adm.pqr_caso pc on pc.origen_id = m_afinia_p.id and pc.origen_tabla = 'mercurio_afinia_pendientes' and pc.eliminado = false
+	  left join hla_adm.pqr_estado pe on pe.id = pc.estado_id
+	  UNION
+	  SELECT m_afinia_v.id, m_afinia_v.rad_open, m_afinia_v.rad_mercurio, m_afinia_v.asunto, m_afinia_v.tipo_pqr,
+	  m_afinia_v.nic, m_afinia_v.dias_habiles, m_afinia_v.fecha_vencimiento, m_afinia_v.fecha_radicacion,
+	  m_afinia_v.descripcion as "resumen_caso",  m_afinia_v.nombre_reclamante,
+	  m_afinia_v.direccion_notificacion as "direccion_fisica", m_afinia_v.email as "correo",
+	  coalesce(pe.descripcion, 'Pendiente pdf. PQR') as "estado_agente", 'mercurio_afinia_verbales' as "tabla"
+	  FROM data_general.mercurio_afinia_verbales  m_afinia_v
+	  left join hla_adm.pqr_caso pc on pc.origen_id = m_afinia_v.id and pc.origen_tabla = 'mercurio_afinia_verbales' and pc.eliminado = false
+	  left join hla_adm.pqr_estado pe on pe.id = pc.estado_id
+	) as bandeja
+	order by bandeja.fecha_radicacion desc;
+end;
+$$;
+
+
+create or replace function hla_adm.tabla_aire()
+returns table (
+	id int, rad_open varchar, rad_mercurio varchar, asunto varchar, tipo_pqr varchar,
+	nic varchar, dias_habiles int, fecha_vencimiento date, fecha_radicacion timestamp,
+	resumen_caso text, nombre_reclamante varchar, direccion_fisica varchar, correo varchar,
+	estado_agente varchar, tabla text
+)
+language plpgsql
+as $$
+begin
+	return query
+   	select * from (
+	  select m_aire_p.id, m_aire_p.rad_open, m_aire_p.rad_mercurio, m_aire_p.asunto, m_aire_p.tipo_pqr,
+	  m_aire_p.nic, m_aire_p.dias_habiles, m_aire_p.fecha_vencimiento, m_aire_p.fecha_radicacion,
+	  m_aire_p.observaciones as "resumen_caso", m_aire_p.nombre_reclamante,
+	  m_aire_p.direccion_notificacion_1 as "direccion_fisica", m_aire_p.email as "correo",
+	  coalesce(pe.descripcion, 'Pendiente pdf. PQR') as "estado_agente", 'mercurio_aire_pendientes' as "tabla"
+	  from data_general.mercurio_aire_pendientes m_aire_p
+	  left join hla_adm.pqr_caso pc on pc.origen_id = m_aire_p.id and pc.origen_tabla = 'mercurio_aire_pendientes' and pc.eliminado = false
+	  left join hla_adm.pqr_estado pe on pe.id = pc.estado_id
+	) as bandeja
+	order by bandeja.fecha_radicacion desc;
+end;
+$$;
+
+
+-- Trigger para insertar estados en nuevos caso pqr
+create or replace function estados_historial_new_pqr_caso()
+returns trigger
+language plpgsql
+as $$
+begin
+	insert into hla_adm.pqr_historial ("caso_id", "estado") values
+	(new.id, 'Procesado'),
+	(new.id, 'Clasificado'),
+	(new.id, 'Proyectado');
+
+	return new;
+end;
+$$;
+
+create trigger trg_estados_historialalter
+after insert on hla_adm.pqr_caso
+for each row
+execute function estados_historial_new_pqr_caso();

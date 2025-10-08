@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Post, Query, Res, Session, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiExcludeEndpoint, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { IABandejaChat } from "./dto/ia-bandeja-dto";
 import { BandejaService } from "./bandeja.service";
 import { BandejaDto } from "./dto/bandeja.dto";
 import type { Response } from "express";
@@ -18,10 +17,11 @@ export class BandejaController {
     return this.service.findAll(session);
   }
 
-  @ApiOperation({ summary: "Agente IA"})
-  @Post("agente")
-  async agente_ia(@Body() dto: IABandejaChat[], @Session() session: any) {
-    return this.service.agente_ia(dto, session);
+  @ApiOperation({ summary: "Chat IA"})
+  @Post("chat")
+  @UseInterceptors(FileInterceptor("file"))
+  async chat(@Session() session: any, @Body("data") dto: string, @UploadedFile() file?: Express.Multer.File) {
+    return this.service.chat(session, dto, file);
   }
 
   @ApiExcludeEndpoint()
@@ -30,14 +30,16 @@ export class BandejaController {
     return this.service.download_report(res, session);
   }
 
+  @ApiOperation({ summary: "Obtiene la información del pqr"})
   @Get("pqr-info")
   async pqr_info(@Query("id") id: number, @Query("table") table: string, @Session() session: any) {
     return this.service.pqr_info(id, table, session);
   }
 
+  @ApiOperation({ summary: "Cargar un pqr al agente" })
   @Post("pqr-upload")
   @UseInterceptors(FileInterceptor("file"))
-  async pqr_upload(@UploadedFile() file:Express.Multer.File, @Res({ passthrough: true }) res: Response, @Session() session: any, @Body("data") dto: string) {
-    return this.service.pqr_upload(file, res, session, dto);
+  async pqr_upload(@Session() session: any, @Body("data") dto: string, @UploadedFile() file:Express.Multer.File) {
+    return this.service.pqr_upload(session, dto, file);
   }
 }

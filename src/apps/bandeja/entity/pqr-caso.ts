@@ -1,0 +1,69 @@
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import type { PqrChecklistEntity } from "./pqr-checklist";
+import type { PqrHistorialEntity } from "./pqr-historial";
+import type { PqrChatEntity } from "./pqr-chat";
+import { PqrEstadoEntity } from "./pqr-estado";
+
+@Entity({ schema: "hla_adm", name: "pqr_caso" })
+export class PqrCasoEntity {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column({ type: "int" })
+  origen_id: number;
+
+  @Column({ type: "varchar", length: 100 })
+  origen_tabla: string;
+
+  @Column({ type: "text", nullable: true })
+  agente_lectura: string;
+
+  @Column({ type: "text", nullable: true })
+  agente_pclaves: string;
+
+  @Column({ type: "text", nullable: true })
+  agente_clasificacion: string;
+
+  @Column({ type: "text", nullable: true })
+  agente_decision: string;
+
+  @Column({ type: "varchar", length: 250, nullable: true })
+  cliente_nombre: string;
+
+  @Column({ type: "varchar", length: 60, nullable: true })
+  cliente_nic: string;
+
+  @Column({ type: "text", nullable: true })
+  cliente_direccion: string;
+
+  @Column({ type: "varchar", length: 250, nullable: true })
+  cliente_correo: string;
+
+  @Column({ type: "boolean", default: false })
+  pqr_cargada: boolean;
+
+  @Column({ type: "text", nullable: true })
+  carta_url: string;
+
+  @Column({ type: "int" })
+  estado_id: number;
+
+  @Column({ type: "boolean", default: false })
+  eliminado: boolean;
+
+  @Column({ type: "timestamptz", default: () => "CURRENT_TIMESTAMP" })
+  fecha_systema: string;
+
+  @ManyToOne(() => PqrEstadoEntity)
+  @JoinColumn({ name: "estado_id" })
+  estado: PqrEstadoEntity;
+
+  @OneToMany("PqrHistorialEntity", (rel:PqrHistorialEntity) => rel.caso)
+  historial: PqrHistorialEntity;
+
+  @OneToMany("PqrChatEntity", (rel: PqrChatEntity) => rel.caso)
+  chat: PqrChatEntity;
+
+  @OneToMany("PqrChecklistEntity", (rel: PqrChecklistEntity) => rel.caso)
+  checklist: PqrChecklistEntity;
+}

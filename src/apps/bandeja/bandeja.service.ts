@@ -1,16 +1,15 @@
 import { HttpException, HttpStatus, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { ExcelService } from "@service/excel-service";
-import { IABandejaChat } from "./dto/ia-bandeja-dto";
+import { PqrChatEntity } from "./entity/pqr-chat";
+import { PqrCasoEntity } from "./entity/pqr-caso";
 import { ConfigService } from "@nestjs/config";
 import { BandejaDto } from "./dto/bandeja.dto";
+import { PqrEstados } from "./params/params";
 import { HttpService } from "@nestjs/axios";
 import { firstValueFrom } from "rxjs";
 import { DataSource } from "typeorm";
 import { Response } from "express";
 import FormData from "form-data";
-import { PqrCasoEntity } from "./entity/bandeja.entity";
-import { PqrEstados } from "./params/params";
-
 
 @Injectable()
 export class BandejaService {
@@ -25,64 +24,81 @@ export class BandejaService {
     let sql = "";
 
     if (session.usuario.proyecto.nombre?.toLowerCase() == "afinia") {
-      sql = `
-        select * from (
-          SELECT m_afinia_p.id, m_afinia_p.rad_open, m_afinia_p.rad_mercurio, m_afinia_p.asunto, m_afinia_p.tipo_pqr,
-          m_afinia_p.nic, m_afinia_p.dias_habiles, m_afinia_p.fecha_vencimiento, m_afinia_p.fecha_radicacion,
-          m_afinia_p.observaciones as "resumen_caso", m_afinia_p.nombre_reclamante,
-          m_afinia_p.direccion_notificacion_1  as "direccion_fisica", m_afinia_p.email as "correo",
-          'Pendiente pdf' as "estado_agente", 'mercurio_afinia_pendientes' as "tabla"
-          FROM data_general.mercurio_afinia_pendientes m_afinia_p
-          UNION
-          SELECT m_afinia_v.id, m_afinia_v.rad_open, m_afinia_v.rad_mercurio, m_afinia_v.asunto, m_afinia_v.tipo_pqr,
-          m_afinia_v.nic, m_afinia_v.dias_habiles, m_afinia_v.fecha_vencimiento, m_afinia_v.fecha_radicacion,
-          m_afinia_v.descripcion as "resumen_caso",  m_afinia_v.nombre_reclamante,
-          m_afinia_v.direccion_notificacion as "direccion_fisica", m_afinia_v.email as "correo",
-          'Pendiente pdf' as "estado_agente", 'mercurio_afinia_verbales' as "tabla"
-          FROM data_general.mercurio_afinia_verbales  m_afinia_v
-        ) as bandeja
-        order by bandeja.fecha_radicacion desc limit 100;
-      `;
+      sql = `select * from hla_adm.tabla_afinia() limit 1000;`;
     }
 
     if (session.usuario.proyecto.nombre?.toLowerCase() == "aire") {
-      sql = `
-        select * from (
-          select m_aire_p.id, m_aire_p.rad_open, m_aire_p.rad_mercurio, m_aire_p.asunto, m_aire_p.tipo_pqr,
-          m_aire_p.nic, m_aire_p.dias_habiles, m_aire_p.fecha_vencimiento, m_aire_p.fecha_radicacion,
-          m_aire_p.observaciones as "resumen_caso", m_aire_p.nombre_reclamante,
-          m_aire_p.direccion_notificacion_1 as "direccion_fisica", m_aire_p.email as "correo",
-          'Pendiente pdf' as "estado_agente", 'mercurio_aire_pendientes' as "tabla"
-          from data_general.mercurio_aire_pendientes m_aire_p
-        ) as bandeja
-        order by bandeja.fecha_radicacion desc limit 100;
-      `;
+      sql = `select * from hla_adm.tabla_aire() limit 1000;`;
     }
 
     return this.dts.query<BandejaDto[]>(sql);
   }
 
-  async agente_ia(dto: IABandejaChat[], session: any) {
-    const api = this.config.get<string>("api.agente");
-    const endpoint = `${api}/chat/text`;
-    const message = dto.at(-1)?.parts.at(0)?.text || "";
-    const request_data = {
-      "message": message,
-      "session_id": session.usuario.chat.session_id,
-      "conversation_history": []
-    };
+  async chat(session: any, dto: string, file?: Express.Multer.File, ) {
+    try {
+      const api = this.config.get<string>("api.agente");
+      const endpoint = `${api}/chat/text`;
+      const requestData = JSON.parse(dto);
 
-    const response = await firstValueFrom(
-      this.http.post(endpoint, request_data)
-    );
+      /** Inserta el mensaje del user */
+      const dataUser: Record<string, any> = {
+        rol: "user",
+        nombre: requestData.username,
+        caso_id: requestData.id,
+        text: requestData.message,
+        archivo_nombre: null,
+        archivo_url: null,
+        archivo_type: null,
+        fecha: requestData.timestamp
+      }
 
-    if (session.usuario.chat.session_id == "") {
-      session.usuario.chat.session_id = response.data.session_id;
+      if (file) {
+        /** Carga el archivo al bucket */
+        dataUser.archivo_nombre = file.originalname;
+        dataUser.archivo_url = "#";
+        dataUser.archivo_type = file.mimetype;
+      }
+
+      await this.dts.transaction(async (manager) => {
+        await manager.save(PqrChatEntity, dataUser);
+      });
+
+      const request_data = {
+        "message": requestData.message,
+        "session_id": session.usuario.chat.session_id,
+        "conversation_history": []
+      };
+
+      // const response = await firstValueFrom(
+      //   this.http.post(endpoint, request_data)
+      // );
+
+      // if (session.usuario.chat.session_id == "") {
+      //   session.usuario.chat.session_id = response.data.session_id;
+      // }
+
+      /** Inserta el mensaje del modelo IA */
+      const date = new Date();
+      const dataModel = {
+        rol: "model",
+        nombre: "Agente",
+        caso_id: requestData.id,
+        fecha: date.toISOString(),
+        text: `**Hola**, soy tu agente virtual.\n--\nEs un gusto ayudarte.` //message: response.data?.response
+      }
+
+      await this.dts.transaction(async (manager) => {
+        await manager.save(PqrChatEntity, dataModel);
+      });
+
+      return {
+        message: dataModel.text,
+        timestamp: dataModel.fecha
+      };
     }
-
-    return {
-      message: response.data?.response
-    };
+    catch (error) {
+      throw new InternalServerErrorException(error?.toString());
+    }
   }
 
   async download_report(res: Response, session: any) {
@@ -144,11 +160,15 @@ export class BandejaService {
 
       const exec_query = () => pqrCasoEntity.createQueryBuilder("pqr")
         .leftJoinAndSelect("pqr.estado", "estado", "estado.eliminado = false")
+        .leftJoinAndSelect("pqr.historial", "historial", "historial.eliminado = false")
+        .leftJoinAndSelect("pqr.chat", "chat", "chat.eliminado = false")
         .select([
           "pqr.id", "pqr.agente_lectura", "pqr.agente_pclaves", "pqr.agente_clasificacion",
           "pqr.agente_decision", "pqr.cliente_nombre", "pqr.cliente_nic", "pqr.cliente_direccion",
-          "pqr.cliente_correo", "pqr.pqr_cargada", "pqr.pqr_url", "pqr.carta_proyectada",
-          "pqr.carta_url", "estado.id", "estado.descripcion"
+          "pqr.cliente_correo", "pqr.pqr_cargada", "pqr.carta_url", "estado.id", "estado.descripcion",
+          "historial.id", "historial.estado", "historial.marcado", "historial.fecha_marcado",
+          "chat.id", "chat.rol", "chat.text", "chat.archivo_nombre", "chat.archivo_url",
+          "chat.archivo_type", "chat.nombre", "chat.fecha"
         ])
         .where("pqr.eliminado = false")
         .andWhere("pqr.origen_id = :id and pqr.origen_tabla = :table", { id, table })
@@ -179,7 +199,7 @@ export class BandejaService {
     }
   }
 
-  async pqr_upload(file: Express.Multer.File, res: Response, session: any, dto: string) {
+  async pqr_upload(session: any, dto: string, file: Express.Multer.File) {
     const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
     const api = this.config.get<string>("api.agente");
     const endpoint = `${api}/chat`;
@@ -209,16 +229,12 @@ export class BandejaService {
     const agente = {
       lectura: generate.data?.processing_data?.claim_summary,
       clasificacion: `
-        <ol>
-          <li>${generate.data?.processing_data?.classification_result?.claim_category}</li>
-          <li>${generate.data?.processing_data?.classification_result?.claim_subcategory}</li>
-        </ol>
+        1. ${generate.data?.processing_data?.classification_result?.claim_category}
+        2. ${generate.data?.processing_data?.classification_result?.claim_subcategory}
       `,
       decision: `
-        <p>${generate.data?.response}</p>
-        <ul>
-          <li>${generate.data?.processing_data?.decision_result?.decision}</li>
-        </ul>
+        ${generate.data?.response}
+        - ${generate.data?.processing_data?.decision_result?.decision}
       `,
       cliente: {
         nombre: generate.data?.processing_data?.extraction_data?.nombre_usuario,
@@ -249,7 +265,6 @@ export class BandejaService {
       });
     });
 
-    res.status(HttpStatus.OK);
-    res.send(agente);
+    return agente;
   }
 }
