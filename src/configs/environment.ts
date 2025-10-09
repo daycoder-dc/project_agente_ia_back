@@ -1,6 +1,6 @@
 export default () => ({
-  api: {
-    agente: process.env.API_AGENTE
+  agente: {
+    endpoint: process.env.AGENTE_ENDPOIN
   },
   server: {
     host: process.env.SERVER_HOST,
@@ -51,5 +51,11 @@ export default () => ({
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS
     }
+  },
+  s3: {
+    key: process.env.S3_ACCESS_KEY,
+    secret: process.env.S3_SECRET_ACCESS_KEY,
+    region: process.env.S3_REGION,
+    bucket: process.env.S3_BUCKET
   }
 });

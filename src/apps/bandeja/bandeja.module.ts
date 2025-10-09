@@ -1,3 +1,4 @@
+import { ArchivosAdjuntosEntity } from "./entity/data_general/archivos_adjuntos";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
 import { BandejaController } from "./bandeja.controller";
@@ -21,6 +22,7 @@ import { Module } from "@nestjs/common";
       PqrChatEntity,
       PqrChecklistEntity,
       PqrCasoEntity,
+      ArchivosAdjuntosEntity
     ])
   ],
   controllers: [

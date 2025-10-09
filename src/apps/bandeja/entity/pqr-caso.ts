@@ -16,34 +16,34 @@ export class PqrCasoEntity {
   origen_tabla: string;
 
   @Column({ type: "text", nullable: true })
-  agente_lectura: string;
+  agente_lectura: string | null;
 
   @Column({ type: "text", nullable: true })
-  agente_pclaves: string;
+  agente_pclaves: string | null;
 
   @Column({ type: "text", nullable: true })
-  agente_clasificacion: string;
+  agente_clasificacion: string | null;
 
   @Column({ type: "text", nullable: true })
-  agente_decision: string;
+  agente_decision: string | null;
 
   @Column({ type: "varchar", length: 250, nullable: true })
-  cliente_nombre: string;
+  cliente_nombre: string | null;
 
   @Column({ type: "varchar", length: 60, nullable: true })
-  cliente_nic: string;
+  cliente_nic: string | null;
 
   @Column({ type: "text", nullable: true })
-  cliente_direccion: string;
+  cliente_direccion: string | null;
 
   @Column({ type: "varchar", length: 250, nullable: true })
-  cliente_correo: string;
+  cliente_correo: string | null;
 
   @Column({ type: "boolean", default: false })
   pqr_cargada: boolean;
 
   @Column({ type: "text", nullable: true })
-  carta_url: string;
+  carta_url: string | null;
 
   @Column({ type: "int" })
   estado_id: number;
@@ -59,11 +59,11 @@ export class PqrCasoEntity {
   estado: PqrEstadoEntity;
 
   @OneToMany("PqrHistorialEntity", (rel:PqrHistorialEntity) => rel.caso)
-  historial: PqrHistorialEntity;
+  historial: PqrHistorialEntity[];
 
   @OneToMany("PqrChatEntity", (rel: PqrChatEntity) => rel.caso)
-  chat: PqrChatEntity;
+  chat: PqrChatEntity[];
 
   @OneToMany("PqrChecklistEntity", (rel: PqrChecklistEntity) => rel.caso)
-  checklist: PqrChecklistEntity;
+  checklist: PqrChecklistEntity[];
 }
