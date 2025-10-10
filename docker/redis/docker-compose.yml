@@ -1,7 +1,8 @@
 services:
   redis:
-    container_name: redis-hla
-    image: redis:alpine
+    container_name: redis-db
+    image: redis
     restart: always
+    command: ["redis-server", "--requirePass", "S3gur1d4d?"]
     ports:
       - 6379:6379

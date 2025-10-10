@@ -1,4 +1,7 @@
 export default () => ({
+  agente: {
+    endpoint: process.env.AGENTE_ENDPOIN
+  },
   server: {
     host: process.env.SERVER_HOST,
     port: parseInt(process.env.SERVER_PORT!, 10),
@@ -49,7 +52,10 @@ export default () => ({
       pass: process.env.SMTP_PASS
     }
   },
-  gemeni: {
-    api_key: process.env.GEMINI_API_KEY
+  s3: {
+    key: process.env.S3_ACCESS_KEY,
+    secret: process.env.S3_SECRET_ACCESS_KEY,
+    region: process.env.S3_REGION,
+    bucket: process.env.S3_BUCKET
   }
 });
