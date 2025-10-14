@@ -1,16 +1,17 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { ArchivosAdjuntosEntity } from "./entity/data_general/archivos_adjuntos";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
+import { ISessionUsuario } from "@app/auth/auth.service";
 import { ExcelService } from "@service/excel-service";
 import { PqrChatEntity } from "./entity/pqr-chat";
 import { PqrCasoEntity } from "./entity/pqr-caso";
 import { ConfigService } from "@nestjs/config";
-import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { PqrEstados } from "./params/params";
 import { HttpService } from "@nestjs/axios";
 import { firstValueFrom } from "rxjs";
 import { DataSource } from "typeorm";
-import { randomUUID } from "crypto";
+import { AxiosError } from "axios";
 import { Response } from "express";
 import FormData from "form-data";
 
@@ -23,21 +24,21 @@ export class BandejaService {
     private readonly http: HttpService
   ) { }
 
-  async findAll(session: Record<string, any>) {
+  async findAll(session: ISessionUsuario) {
     let sql = "";
 
-    if (session.usuario.proyecto.nombre?.toLowerCase() == "afinia") {
-      sql = `select * from hla_adm.tabla_afinia() limit 1000;`;
+    if (session.proyecto.nombre?.toLowerCase() == "afinia") {
+      sql = `select * from hla_adm.tabla_afinia();`;
     }
 
-    if (session.usuario.proyecto.nombre?.toLowerCase() == "aire") {
-      sql = `select * from hla_adm.tabla_aire() limit 1000;`;
+    if (session.proyecto.nombre?.toLowerCase() == "aire") {
+      sql = `select * from hla_adm.tabla_aire();`;
     }
 
     return this.dts.query<BandejaDto[]>(sql);
   }
 
-  async fineOne(id: number, table: string, session: any): Promise<BandejaPqrInfoDto> {
+  async fineOne(id: number, table: string, rad_open: string, session: ISessionUsuario): Promise<BandejaPqrInfoDto> {
     try {
       const archivoAdjuntoEntity = this.dts.getRepository(ArchivosAdjuntosEntity);
       const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
@@ -65,6 +66,7 @@ export class BandejaService {
           await manager.save(PqrCasoEntity, {
             origen_id: id,
             origen_tabla: table,
+            origen_rad_open: rad_open,
             estado_id: PqrEstados.PENDIENTE_PDF_PQR
           });
         });
@@ -80,11 +82,7 @@ export class BandejaService {
         where: { tabla_origen: pqr_caso.origen_tabla, registro_id: pqr_caso.origen_id }
       });
 
-      if (archivoAdjunto == null) {
-        throw new BadRequestException("No se encontró el archivo solicitado");
-      }
-
-      return  {
+      return {
         id: pqr_caso.id,
         agente_lectura: pqr_caso.agente_lectura,
         agente_pclaves: pqr_caso.agente_pclaves?.split(",") || null,
@@ -96,7 +94,7 @@ export class BandejaService {
         cliente_correo: pqr_caso.cliente_correo,
         pqr_cargada: pqr_caso.pqr_cargada,
         carta_url: pqr_caso.carta_url,
-        pqr_url: archivoAdjunto.ruta_archivo,
+        pqr_url: archivoAdjunto?.ruta_archivo || null,
         estado: {
           id: pqr_caso.estado.id,
           descripcion: pqr_caso.estado.descripcion
@@ -128,11 +126,20 @@ export class BandejaService {
     }
   }
 
-  async chat(session: any, dto: string, file?: Express.Multer.File, ) {
+  async chat(session: ISessionUsuario, dto: string, file?: Express.Multer.File,) {
     try {
+      const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
       const api = this.config.get<string>("agente.endpoint");
-      const endpoint = `${api}/chat/text`;
+      const chat_text_endpoint = `${api}/chat/text/`;
+      const chat_endpoint = `${api}/chat/`;
       const requestData = JSON.parse(dto);
+      const proyecto = session.proyecto.nombre;
+
+      const pqrCaso = await pqrCasoEntity.findOne({ where: { id: requestData.id, eliminado: false } });
+
+      if (pqrCaso == null) {
+        throw new BadRequestException("No se encontró caso relacionado.");
+      }
 
       /** Inserta el mensaje del user */
       const dataUser: Record<string, any> = {
@@ -148,8 +155,35 @@ export class BandejaService {
 
       if (file) {
         /** Carga el archivo al bucket */
+        const carpeta_pqr: Record<string, string> = {
+          'Aire': `Central_De_Escritos/Air-e/01_raw_data/mercurio/${pqrCaso.origen_rad_open}/adjuntos`,
+          'Afinia': `Central_De_Escritos/Afinia/01_raw_data/mercurio/${pqrCaso.origen_rad_open}/adjuntos`
+        };
+
+        const file_ext = file.originalname.match(/\.[a-z]{3,}$/)?.at(0);
+        const file_id = `${pqrCaso.origen_rad_open}_${this.timeStamp()}`
+        const file_path = `${carpeta_pqr[proyecto]}/${file_id}${file_ext}`;
+
+        const s3 = new S3Client({
+          region: this.config.get<string>("s3.region")!,
+          credentials: {
+            accessKeyId: this.config.get<string>("s3.key")!,
+            secretAccessKey: this.config.get<string>("s3.secret")!
+          }
+        });
+
+        const command = new PutObjectCommand({
+          Bucket: this.config.get<string>("s3.bucket")!,
+          Key: file_path,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+          ContentDisposition: `attachment; filename="${file.originalname}"`
+        });
+
+        await s3.send(command);
+
         dataUser.archivo_nombre = file.originalname;
-        dataUser.archivo_url = "#";
+        dataUser.archivo_url = file_path;
         dataUser.archivo_type = file.mimetype;
       }
 
@@ -157,19 +191,55 @@ export class BandejaService {
         await manager.save(PqrChatEntity, dataUser);
       });
 
+      if (file) {
+        const formData = new FormData();
+        formData.append("message", requestData.message);
+        formData.append("session_id", session.chat.session_id);
+        formData.append("file", file.buffer, file.originalname);
+
+        const response = await firstValueFrom(
+          this.http.post(chat_endpoint, formData, {
+            headers: formData.getHeaders()
+          })
+        );
+
+        if (session.chat.session_id == "") {
+          session.chat.session_id = response.data.session_id;
+        }
+
+        /** Inserta el mensaje del modelo IA */
+        const date = new Date();
+        const dataModel = {
+          rol: "model",
+          nombre: "Agente",
+          caso_id: requestData.id,
+          fecha: date.toISOString(),
+          text: chat_response(response)
+        }
+
+        await this.dts.transaction(async (manager) => {
+          await manager.save(PqrChatEntity, dataModel);
+        });
+
+        return {
+          message: dataModel.text,
+          timestamp: dataModel.fecha
+        };
+      }
+
       const request_data = {
         "message": requestData.message,
-        "session_id": session.usuario.chat.session_id,
+        "session_id": session.chat.session_id,
         "conversation_history": []
       };
 
-      // const response = await firstValueFrom(
-      //   this.http.post(endpoint, request_data)
-      // );
+      const response = await firstValueFrom(
+        this.http.post(chat_text_endpoint, request_data)
+      );
 
-      // if (session.usuario.chat.session_id == "") {
-      //   session.usuario.chat.session_id = response.data.session_id;
-      // }
+      if (session.chat.session_id == "") {
+        session.chat.session_id = response.data.session_id;
+      }
 
       /** Inserta el mensaje del modelo IA */
       const date = new Date();
@@ -178,7 +248,7 @@ export class BandejaService {
         nombre: "Agente",
         caso_id: requestData.id,
         fecha: date.toISOString(),
-        text: `**Hola**, soy tu agente virtual.\n--\nEs un gusto ayudarte.` //message: response.data?.response
+        text: response.data?.response
       }
 
       await this.dts.transaction(async (manager) => {
@@ -191,11 +261,15 @@ export class BandejaService {
       };
     }
     catch (error) {
+      if (error instanceof AxiosError) {
+        throw new HttpException(error.message, error.status || HttpStatus.BAD_REQUEST, { cause: error.cause });
+      }
+
       throw new InternalServerErrorException(error?.toString());
     }
   }
 
-  async download_report(res: Response, session: any) {
+  async download_report(res: Response, session: ISessionUsuario) {
     try {
       const data = await this.findAll(session);
 
@@ -248,26 +322,32 @@ export class BandejaService {
     }
   }
 
-  async pqr_upload(session: any, dto: string, file: Express.Multer.File) {
+  async pqr_upload(session: ISessionUsuario, dto: string, file: Express.Multer.File) {
     try {
-      const agente_api =`${this.config.get<string>("agente.endpoint")}/chat`;
+      const agente_api = `${this.config.get<string>("agente.endpoint")}/chat/`;
       const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
       const form = new FormData();
       const data = JSON.parse(dto);
+      const proyecto = session.proyecto.nombre;
 
-      const pqrCaso = await pqrCasoEntity.findOne({ where: { id: data.id, eliminado: false }});
+      const pqrCaso = await pqrCasoEntity.findOne({ where: { id: data.id, eliminado: false } });
 
       if (pqrCaso == null) {
         throw new InternalServerErrorException("No se encontró relación pqr");
       }
 
+      const carpeta_pqr: Record<string, string> = {
+        'Aire': `Central_De_Escritos/Air-e/01_raw_data/mercurio/${pqrCaso.origen_rad_open}/documentos_principales`,
+        'Afinia': `Central_De_Escritos/Afinia/01_raw_data/mercurio/${pqrCaso.origen_rad_open}/documentos_principales`
+      };
+
       form.append("message", "");
-      form.append("session_id", session.usuario.chat.session_id);
+      form.append("session_id", session.chat.session_id);
       form.append("file", file.buffer, file.originalname);
 
       const file_ext = file.originalname.match(/\.[a-z]{3,}$/)?.at(0);
-      const file_id = randomUUID();
-      const file_path = `Central_De_Escritos/Air-e/01_raw_data/mercurio/pqr/${file_id}${file_ext}`;
+      const file_id = `${pqrCaso.origen_rad_open}_${this.timeStamp()}`
+      const file_path = `${carpeta_pqr[proyecto]}/${file_id}${file_ext}`;
 
       /** Cargue de archivo a S3 */
       const s3 = new S3Client({
@@ -288,25 +368,24 @@ export class BandejaService {
 
       await s3.send(command);
 
-      const generate = generateFakeResponse(file.originalname);
-      // const generate = await firstValueFrom(
-      //   this.http.post(agente_api, form, {
-      //     headers: form.getHeaders()
-      //   })
-      // );
+      const generate = await firstValueFrom(
+        this.http.post(agente_api, form, {
+          headers: form.getHeaders()
+        })
+      );
 
-      session.usuario.chat.session_id = generate.data.session_id;
+      session.chat.session_id = generate.data.session_id;
 
       const agente_response = {
         lectura: generate.data?.processing_data?.claim_summary,
-        clasificacion: `
-          1. ${generate.data?.processing_data?.classification_result?.claim_category}
-          2. ${generate.data?.processing_data?.classification_result?.claim_subcategory}
-        `,
-        decision: `
-          ${generate.data?.response}
-          - ${generate.data?.processing_data?.decision_result?.decision}
-        `,
+        clasificacion: [
+          `1. ${generate.data?.processing_data?.classification_result?.claim_category}\n`,
+          `2. ${generate.data?.processing_data?.classification_result?.claim_subcategory}\n`
+        ].join(""),
+        decision: [
+          `${generate.data?.response}\n`,
+          `- ${generate.data?.processing_data?.decision_result?.decision}\n`
+        ].join(""),
         cliente: {
           nombre: generate.data?.processing_data?.extraction_data?.nombre_usuario,
           correo: generate.data?.processing_data?.extraction_data?.email,
@@ -325,7 +404,7 @@ export class BandejaService {
           id: data.id
         }, {
           agente_lectura: agente_response.lectura,
-          agente_pclaves: agente_response.pqr.resaltar.join(","),
+          agente_pclaves: agente_response.pqr.resaltar?.join(","),
           agente_clasificacion: agente_response.clasificacion,
           agente_decision: agente_response.decision,
           cliente_nombre: agente_response.cliente.nombre,
@@ -353,11 +432,9 @@ export class BandejaService {
     }
   }
 
-  async s3_download(session: any, file_path: string, res: Response) {
+  async s3_download(session: ISessionUsuario, file_path: string, res: Response) {
     try {
       const access = Buffer.from(decodeURIComponent(file_path), "base64").toString("utf8");
-
-      console.log(access);
 
       const s3 = new S3Client({
         region: this.config.get<string>("s3.region"),
@@ -382,97 +459,46 @@ export class BandejaService {
         res.setHeader("Content-Disposition", ContentDisposition);
       }
 
-      console.log("Archivo: ", Body);
-
       if (!Body) {
         throw new InternalServerErrorException("No se encontró el archivo");
       }
 
-      res.send(Body.transformToByteArray());
+      const buffer = await Body.transformToByteArray();
+      res.send(buffer);
     }
     catch (error) {
       throw new InternalServerErrorException(error?.toString(), { cause: error });
     }
   }
+
+  private timeStamp() {
+    const date = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const year = date.getFullYear();
+    const month = pad(date.getMonth() + 1);
+    const day = pad(date.getDay());
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+    const seconds = pad(date.getSeconds());
+
+    return `${year}${month}${day}_${hours}${minutes}${seconds}`;
+  }
 }
 
-/** generateFakeResponse **/
-export function generateFakeResponse(fileName?: string) {
-  // Datos base (pueden rotar según el archivo o aleatoriamente)
-  const ejemplos = [
-    {
-      resumen:
-        'El usuario solicita cambio de titularidad del servicio y entrega documentos complementarios.',
-      categoria: 'Petición',
-      subcategoria: 'Cambio de titularidad (ME)',
-      decision:
-        'Resolver por mercados especiales y verificar consistencia del NIC.',
-      nombre: 'Janeth Rivera Martínez',
-      correo: 'j2404rivera@gmail.com',
-      direccion: 'Cra 20 #15-47',
-      nic: '7799767',
-      keywords: ['Cambio de titularidad', 'NIC', 'Documentos', 'Apoderado'],
-      respuesta:
-        'La solicitud fue identificada como un cambio de titularidad y será validada por el área correspondiente.',
-    },
-    {
-      resumen:
-        'El cliente solicita revisión de facturación por cobros no reconocidos en el periodo anterior.',
-      categoria: 'Reclamo',
-      subcategoria: 'Facturación',
-      decision: 'Escalar al área de facturación y suspender cobro temporalmente.',
-      nombre: 'Carlos Gómez Patiño',
-      correo: 'cgomez@correo.com',
-      direccion: 'Av. Siempre Viva #45-10',
-      nic: '5544332',
-      keywords: ['Cobro', 'Factura', 'Revisión', 'Periodo anterior'],
-      respuesta:
-        'El caso fue clasificado como reclamo de facturación. Se notificará al usuario en 5 días hábiles.',
-    },
-    {
-      resumen:
-        'El usuario solicita reconexión del servicio tras pago reciente reportado en oficina.',
-      categoria: 'Petición',
-      subcategoria: 'Reconexion de servicio',
-      decision: 'Verificar comprobante de pago y programar reconexión inmediata.',
-      nombre: 'Luisa Cárdenas Torres',
-      correo: 'lct@correo.com',
-      direccion: 'Calle 12 #6-22',
-      nic: '8822100',
-      keywords: ['Reconexion', 'Pago', 'Servicio suspendido'],
-      respuesta:
-        'El sistema detectó una solicitud de reconexión. Se gestionará con prioridad alta.',
-    },
-  ];
-
-  // Selecciona uno aleatorio o según nombre de archivo
-  const base = ejemplos[
-    fileName ? fileName.length % ejemplos.length : Math.floor(Math.random() * ejemplos.length)
-  ];
-
-  return {
-    data: {
-      session_id: 'fake-session-' + Date.now(),
-      processing_data: {
-        claim_summary: base.resumen,
-        classification_result: {
-          claim_category: base.categoria,
-          claim_subcategory: base.subcategoria,
-        },
-        decision_result: {
-          decision: base.decision,
-        },
-        extraction_data: {
-          nombre_usuario: base.nombre,
-          email: base.correo,
-          direccion: base.direccion,
-          nic: base.nic,
-        },
-        classification_metadata: {
-          keywords_found: base.keywords,
-        },
-      },
-      response: base.respuesta,
-    },
-  };
+const chat_response = (response:any) => {
+  return `
+**Lectura:**  
+${response.data?.processing_data?.claim_summary}
+  
+---
+  
+**Clasificación:**  
+1. ${response.data?.processing_data?.classification_result?.claim_category}
+2. ${response.data?.processing_data?.classification_result?.claim_subcategory}
+  
+---
+  
+**Decisión:**  
+${response.data?.response}
+- ${response.data?.processing_data?.decision_result?.decision}`
 }

@@ -16,6 +16,9 @@ export class PqrCasoEntity {
   origen_tabla: string;
 
   @Column({ type: "text", nullable: true })
+  origen_rad_open: string | null;
+
+  @Column({ type: "text", nullable: true })
   agente_lectura: string | null;
 
   @Column({ type: "text", nullable: true })
