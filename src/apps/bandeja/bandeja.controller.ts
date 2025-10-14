@@ -13,40 +13,40 @@ export class BandejaController {
   @ApiOperation({ summary: "Obtiene todos los registros de las base de datos de mercurio o afinia" })
   @ApiResponse({ type: [ BandejaDto ]})
   @Get("all")
-  async findAll(@Session() session: Record<string, any>) {
-    return this.service.findAll(session);
+  async findAll(@Session() session: any) {
+    return this.service.findAll(session.usuario);
   }
 
   @ApiOperation({ summary: "Obtiene la información del pqr"})
   @ApiResponse({ status: 200, type: BandejaPqrInfoDto })
   @Get("pqr-info")
-  async fineOne(@Query("id") id: number, @Query("table") table: string, @Session() session: any) {
-    return this.service.fineOne(id, table, session);
+  async fineOne(@Query("id") id: number, @Query("table") table: string, @Query("rad_open") rad_open: string, @Session() session: any) {
+    return this.service.fineOne(id, table, rad_open, session.usuario);
   }
 
   @ApiOperation({ summary: "Chat IA"})
   @Post("chat")
   @UseInterceptors(FileInterceptor("file"))
   async chat(@Session() session: any, @Body("data") dto: string, @UploadedFile() file?: Express.Multer.File) {
-    return this.service.chat(session, dto, file);
+    return this.service.chat(session.usuario, dto, file);
   }
 
   @ApiExcludeEndpoint()
   @Get("download-report")
   async download_report(@Res() res: Response, @Session() session:any) {
-    return this.service.download_report(res, session);
+    return this.service.download_report(res, session.usuario);
   }
 
   @ApiOperation({ summary: "Cargar un pqr al agente" })
   @Post("pqr-upload")
   @UseInterceptors(FileInterceptor("file"))
   async pqr_upload(@Session() session: any, @Body("data") dto: string, @UploadedFile() file:Express.Multer.File) {
-    return this.service.pqr_upload(session, dto, file);
+    return this.service.pqr_upload(session.usuario, dto, file);
   }
 
   @ApiExcludeEndpoint()
   @Get("download-file")
   async s3_download(@Session() session: any, @Query("path") path: string, @Res() res: Response) {
-    return this.service.s3_download(session, path, res);
+    return this.service.s3_download(session.usuario, path, res);
   }
 }

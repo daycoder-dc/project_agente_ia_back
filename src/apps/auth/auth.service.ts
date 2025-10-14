@@ -431,3 +431,22 @@ export class AuthService {
     }
   }
 }
+
+export interface ISessionUsuario {
+  id: number;
+  username: string;
+  estado: string;
+  is_admin: boolean;
+  nombres: string;
+  apellidos: string;
+  identificacion: string;
+  correo: string;
+  rol_id: number;
+  proyecto: {
+    id: number;
+    nombre: string;
+  }
+  chat: {
+    session_id: string
+  }
+}

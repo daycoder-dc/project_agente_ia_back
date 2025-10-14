@@ -87,7 +87,7 @@ export class BandejaPqrInfoDto {
   carta_url: string | null;
 
   @ApiProperty({ type: "string", nullable: true })
-  pqr_url: string;
+  pqr_url: string | null;
 
   @ApiProperty({
     type: "object",
