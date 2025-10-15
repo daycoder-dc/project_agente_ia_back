@@ -67,7 +67,6 @@ insert into hla_adm.pqr_estado ("id", "descripcion") values
 (7, 'Pendiente informacion'),
 (8, 'Carta Proyectada');
 
-
 -- Funciones para consultar tablas mercurio y of
 create or replace function hla_adm.tabla_afinia()
 returns table (
@@ -113,7 +112,6 @@ begin
 end;
 $$;
 
-
 create or replace function hla_adm.tabla_aire()
 returns table (
 	id int, rad_open varchar, rad_mercurio varchar, asunto varchar, tipo_pqr varchar,
@@ -144,8 +142,6 @@ begin
 end;
 $$;
 
-
-
 -- Trigger para insertar estados en nuevos caso pqr
 create or replace function estados_historial_new_pqr_caso()
 returns trigger
@@ -160,7 +156,6 @@ begin
 	return new;
 end;
 $$;
-
 
 create trigger trg_estados_historialalter
 after insert on hla_adm.pqr_caso
