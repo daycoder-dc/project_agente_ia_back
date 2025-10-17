@@ -6,46 +6,43 @@ export class BandejaDto {
   id: number;
 
   @ApiProperty()
-  rad_open: string;
+  tabla_origen: string;
 
   @ApiProperty()
-  rad_mercurio: string;
+  rad_open: string | null;
 
   @ApiProperty()
-  asunto: string;
+  rad_mercurio: string | null;
 
   @ApiProperty()
-  tipo_pqr: string;
+  asunto: string | null;
 
   @ApiProperty()
-  nic: string;
+  tipo_pqr: string | null;
 
   @ApiProperty()
-  dias_habiles: number;
+  nic: string | null;
 
   @ApiProperty()
-  fecha_vencimiento: string;
+  dias_habiles: number | null;
 
   @ApiProperty()
-  fecha_radicacion: string;
+  fecha_vencimiento: string | null;
 
   @ApiProperty()
-  resumen_caso: string;
+  fecha_radicacion: string | null;
+
+  @ApiProperty()
+  resumen_caso: string | null;
+
+  @ApiProperty()
+  verbales: boolean;
+
+  @ApiProperty()
+  oficina_virtual: boolean;
 
   @ApiProperty()
   estado_agente: string;
-
-  @ApiProperty()
-  tabla: string;
-
-  @ApiProperty()
-  nombre_reclamante: string;
-
-  @ApiProperty()
-  direccion_fisica: string;
-
-  @ApiProperty()
-  correo: string;
 }
 
 @ApiSchema({ name: "BandejaPqrInfoResponse" })
@@ -115,6 +112,7 @@ export class BandejaPqrInfoDto {
   })
   historial: {
     id: number;
+    estado_id: number;
     estado: string;
     marcado: boolean;
     fecha_marcado: string | null

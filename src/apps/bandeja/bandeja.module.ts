@@ -1,6 +1,8 @@
-import { ArchivosAdjuntosEntity } from "./entity/data_general/archivos_adjuntos";
+import { AWSDynamoDbModule } from "@shared/aws-dynamo/aws-dynamo.module";
+import { PqrUnificadaEntity } from "./entity/pqr_unificada";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
+import { AWSS3Module } from "@shared/aws-s3/aws-s3.module";
 import { BandejaController } from "./bandeja.controller";
 import { ExcelService } from "@service/excel-service";
 import { PqrEstadoEntity } from "./entity/pqr-estado";
@@ -16,13 +18,15 @@ import { Module } from "@nestjs/common";
   imports: [
     ConfigModule,
     HttpModule,
+    AWSDynamoDbModule,
+    AWSS3Module,
     TypeOrmModule.forFeature([
       PqrEstadoEntity,
       PqrHistorialEntity,
       PqrChatEntity,
       PqrChecklistEntity,
+      PqrUnificadaEntity,
       PqrCasoEntity,
-      ArchivosAdjuntosEntity
     ])
   ],
   controllers: [
