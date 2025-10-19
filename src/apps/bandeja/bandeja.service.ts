@@ -47,7 +47,7 @@ export class BandejaService {
     const data = await pqrUnificadaRepo.createQueryBuilder("puni")
       .leftJoinAndSelect("puni.caso", "caso", "caso.eliminado = false")
       .leftJoinAndSelect("caso.estado", "estado")
-      .where("puni.oficina_virtual = true")
+      // .where("puni.oficina_virtual = true")
       // .andWhere("puni.verbales = true")
       .getMany();
 
