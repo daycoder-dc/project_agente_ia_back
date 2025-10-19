@@ -66,24 +66,3 @@ insert into hla_adm.pqr_estado ("id", "descripcion") values
 (6, 'Escalado - Ipo'),
 (7, 'Pendiente informacion'),
 (8, 'Carta Proyectada');
-
-
--- Trigger para insertar estados en nuevos caso pqr
-create or replace function estados_historial_new_pqr_caso()
-returns trigger
-language plpgsql
-as $$
-begin
-	insert into hla_adm.pqr_historial ("caso_id", "estado_id") values
-	(new.id, 2),
-	(new.id, 3),
-	(new.id, 8);
-
-	return new;
-end;
-$$;
-
-create trigger trg_estados_historialalter
-after insert on hla_adm.pqr_caso
-for each row
-execute function estados_historial_new_pqr_caso();

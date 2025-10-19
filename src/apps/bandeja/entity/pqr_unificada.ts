@@ -1,4 +1,5 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToOne, OneToMany } from 'typeorm';
+import type { PqrRegistroOvS3Entity } from './pqr_registros_ov_s3';
 import type { PqrCasoEntity } from './pqr-caso';
 
 @Entity({ schema: 'data_general', name: 'pqr_unificada' })
@@ -47,4 +48,7 @@ export class PqrUnificadaEntity {
 
   @OneToOne("PqrCasoEntity", (rel: PqrCasoEntity) => rel.origen)
   caso: PqrCasoEntity | null;
+
+  @OneToMany("PqrRegistroOvS3Entity", (rel: PqrRegistroOvS3Entity) => rel.origen)
+  registros_ov: PqrRegistroOvS3Entity[];
 }

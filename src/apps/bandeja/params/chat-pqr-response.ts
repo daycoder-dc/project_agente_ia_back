@@ -1,12 +1,13 @@
 export interface IChatPqrResponse {
-  lectura: string;
-  clasificacion: string;
-  decision: string;
+  estado_id: number | null;
+  lectura: string | null;
+  clasificacion: string | null;
+  decision: string | null;
   cliente: {
-    nombre: string;
-    correo: string;
-    direccion: string;
-    nic: string;
+    nombre: string | null;
+    correo: string | null;
+    direccion: string | null;
+    nic: string | null;
   }
   pqr: {
     cargada: boolean;
@@ -20,4 +21,9 @@ export interface IChatPqrResponse {
     marcado: boolean;
     fecha_marcado: string | null
   }[];
+  checklist: {
+    id: number;
+    descripcion: string;
+    marcado: boolean;
+  } [];
 }

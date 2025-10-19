@@ -1,3 +1,4 @@
+import { EventsGatewayModule } from '@shared/events-gateway/events-gateway.module';
 import { UbicacionesModule } from './ubicaciones/ubicaciones.module';
 import { ProyectosModule } from './proyectos/proyectos.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
@@ -35,7 +36,8 @@ import { Module } from '@nestjs/common';
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGaurd },
-    JwtStrategy
+    JwtStrategy,
+    EventsGatewayModule
   ]
 })
 export class AppModule { }

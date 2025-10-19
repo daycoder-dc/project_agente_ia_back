@@ -1,9 +1,17 @@
-import { BadRequestException, HttpException, HttpStatus, 
-  Inject, Injectable, InternalServerErrorException } from "@nestjs/common";
+import {
+  BadRequestException, HttpException, HttpStatus,
+  Inject, Injectable, InternalServerErrorException
+} from "@nestjs/common";
+import { AgenteCSResponse } from "./params/agente-clasificacion-semantica-response";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
+import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
+import { DYNAMO_CLIENT } from "@shared/aws-dynamo/aws-dynamo.module";
 import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { IChatPqrResponse } from "./params/chat-pqr-response";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
+import { PqrChecklistEntity } from "./entity/pqr-checklist";
+import { PqrUnificadaEntity } from "./entity/pqr_unificada";
 import { ISessionUsuario } from "@app/auth/auth.service";
 import { S3_CLIENT } from "@shared/aws-s3/aws-s3.module";
 import { IChatResponse } from "./params/chat-response";
@@ -14,12 +22,10 @@ import { PqrCasoEntity } from "./entity/pqr-caso";
 import { ConfigService } from "@nestjs/config";
 import { HttpService } from "@nestjs/axios";
 import { firstValueFrom } from "rxjs";
-import { Logger } from "nestjs-pino";
 import { DataSource } from "typeorm";
 import { AxiosError } from "axios";
 import { Response } from "express";
 import FormData from "form-data";
-import { PqrUnificadaEntity } from "./entity/pqr_unificada";
 
 @Injectable()
 export class BandejaService {
@@ -28,17 +34,25 @@ export class BandejaService {
     private readonly config: ConfigService,
     private readonly excel: ExcelService,
     private readonly http: HttpService,
-    @Inject(S3_CLIENT) private readonly s3: S3Client
+    private readonly gateway: EventsGatewaySocket,
+    @Inject(S3_CLIENT) private readonly s3: S3Client,
+    @Inject(DYNAMO_CLIENT) private readonly dnm: DynamoDBDocumentClient
   ) { }
 
   async findAll(): Promise<BandejaDto[]> {
+    console.clear();
+    console.log("⌛ Consultando bandeja de entrada ...");
+
     const pqrUnificadaRepo = this.dts.getRepository(PqrUnificadaEntity);
-    // const pqrEstados = await this.get_pqr_estado()
     const data = await pqrUnificadaRepo.createQueryBuilder("puni")
       .leftJoinAndSelect("puni.caso", "caso", "caso.eliminado = false")
       .leftJoinAndSelect("caso.estado", "estado")
-      .getMany()
-  
+      .where("puni.oficina_virtual = true")
+      // .andWhere("puni.verbales = true")
+      .getMany();
+
+    console.log("✅ Datos de la bandeja de entrada obtenidos");
+
     return data.map(item => ({
       id: item.id,
       tabla_origen: item.tabla_origen,
@@ -53,67 +67,170 @@ export class BandejaService {
       resumen_caso: item.observacion,
       verbales: item.verbales,
       oficina_virtual: item.oficina_virtual,
-      estado_agente: item.caso?.estado.descripcion || "Pendiente pdf. PQR"
+      estado_agente: item.verbales == true || item.oficina_virtual == true ?
+        item.caso?.estado?.descripcion || "Pendiente Procesar" :
+        item.caso?.estado?.descripcion || "Pendiente pdf. PQR"
     }));
   }
 
   async fineOne(id: number): Promise<BandejaPqrInfoDto> {
     try {
       const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
-  
+      const pqrOrigenEntity = this.dts.getRepository(PqrUnificadaEntity);
+
       const exec_query = () => pqrCasoEntity.createQueryBuilder("pqr")
         .leftJoinAndSelect("pqr.estado", "estado")
         .leftJoinAndSelect("pqr.historial", "historial", "historial.eliminado = false")
         .leftJoinAndSelect("historial.estado", "estado_h")
         .leftJoinAndSelect("pqr.chat", "chat", "chat.eliminado = false")
+        .leftJoinAndSelect("pqr.checklist", "checklist")
+        .leftJoinAndSelect("pqr.origen", "origen")
+        .leftJoinAndSelect("origen.registros_ov", "ov")
         .where("pqr.eliminado = false")
         .andWhere("pqr.origen_id = :id", { id })
         .getOne();
 
+      console.clear();
+      console.log("⌛ Consultando estados ...");
+
+      const pqrEStado = await this.get_pqr_estado();
+
+      console.log("✅ Estados obtendiso");
+      console.log("⌛ Consultando pqr ...");
+
       let pqr_caso = await exec_query();
-      
+
       if (pqr_caso == null) {
-        const pqrEStado = await this.get_pqr_estado();
+        console.log("❌ Pqr no encontrada");
+        console.log("⌛ Consultando pqr origen ...");
+
+        const pqrOrigen = await pqrOrigenEntity.findOne({ where: { id } });
+
+        if (pqrOrigen == null) {
+          throw new BadRequestException("No se pudo cargar la información de la pqr.");
+        }
+
+        console.log("✅ Origen del pqr obtenido");
+        console.log("⌛ Registrando información del Pqr ...");
 
         await this.dts.transaction(async (manager) => {
-          await manager.save(PqrCasoEntity, {
+          const caso = await manager.save(PqrCasoEntity, {
             origen_id: id,
-            estado_id: pqrEStado['Pendiente pdf. PQR']
+            estado_id: pqrOrigen.verbales == true || pqrOrigen.oficina_virtual == true ?
+              pqrEStado['Pendiente Procesar'] :
+              pqrEStado['Pendiente pdf. PQR']
           });
+
+          console.log("⌛ Registrando el historico de estado de la pqr ...");
+
+          switch (caso.estado_id) {
+            case pqrEStado["Pendiente pdf. PQR"]:
+              await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEStado['Pendiente Procesar'] });
+              break;
+            case pqrEStado["Pendiente Procesar"]:
+              await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEStado['Pendiente Procesar'], marcado: true });
+              break;
+          }
+
+          await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEStado['Procesado - Clasificado'] });
+          await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEStado['Carta Proyectada'] });
         });
+
+        console.log("✅ Pqr registrado");
+        console.log("✅ Historico de estados registrado");
+        console.log("⌛ Consultando nuevamente el pqr registrado ...");
 
         pqr_caso = await exec_query();
       }
 
+      console.log("✅ Información del pqr obtenido");
+
       if (pqr_caso == null) {
-        throw new BadRequestException("No se pudo cargar la información de la pqr.");
+        throw new InternalServerErrorException("Ocurrio un error en el registro del caso");
       }
 
+      /** Validación para los casos de verbales y oficina virtual */
+      if (pqr_caso.on_dynamo == false && (pqr_caso.origen.verbales == true || pqr_caso.origen.oficina_virtual == true)) {
+        console.log("⌛ Consultando Dynamo - PQR ...");
+
+        let pqr_dynamo: Partial<AgenteCSResponse> | undefined = undefined;
+        const dnm_result = await this.scan_all_agente_clasificacion_semantica();
+
+        console.log("✅ Consulta de dynamo obtenida");
+        console.log("⌛ Buscando pqr en el resultado de dynamo ...");
+
+        for (const item of dnm_result) {
+          if (item.context?.document_context.rad_open) {
+            if (item.context.document_context.rad_open == pqr_caso.origen.rad_open) {
+              pqr_dynamo = item;
+              break;
+            }
+          }
+        };
+
+        if (pqr_dynamo) {
+          console.log("✅ Resultado de dynamo encontrado");
+          console.log("⌛ Actualizando dnformación del caso con dynamo ...");
+
+          await this.dts.transaction(async (manager) => {
+            await manager.update(PqrCasoEntity, { id: pqr_caso?.id }, {
+              agente_lectura: pqr_dynamo.payload?.reasoning || pqr_dynamo?.payload?.extracted_text || null,
+              agente_clasificacion: pqr_dynamo.payload?.tipologia_especifica || null,
+              cliente_nombre: pqr_dynamo.context?.document_context?.customer_name || null,
+              cliente_nic: pqr_dynamo.context?.document_context?.nic?.toString() || null,
+              on_dynamo: true,
+              estado_id: pqrEStado['Procesado - Clasificado']
+            });
+
+            console.log("✅ Caso actualizado");
+            console.log("⌛ Actualizando el historico de estado de la pqr ...");
+
+            await manager.update(PqrHistorialEntity, { caso_id: pqr_caso?.id, estado_id: pqrEStado['Procesado - Clasificado'] }, { marcado: true });
+
+            console.log("✅ Historico actualizado");
+          });
+
+          console.log("⌛ Consultando nuevamente el pqr registrado ...");
+
+          pqr_caso = await exec_query();
+
+          console.log("✅ Información del pqr obtenido");
+        }
+        else {
+          console.log("❌ No se encontró metadata en dynamo");
+        }
+      }
+
+      console.log("⌛ Cargando archivos ov ..");
+      console.log(pqr_caso?.origen?.registros_ov || "❌ Archivos OV no encontrados");
+
       return {
-        id: pqr_caso.id,
-        agente_lectura: pqr_caso.agente_lectura,
-        agente_pclaves: pqr_caso.agente_pclaves?.split(",") || null,
-        agente_clasificacion: pqr_caso.agente_clasificacion,
-        agente_decision: pqr_caso.agente_decision,
-        cliente_nombre: pqr_caso.cliente_nombre,
-        cliente_nic: pqr_caso.cliente_nic,
-        cliente_direccion: pqr_caso.cliente_direccion,
-        cliente_correo: pqr_caso.cliente_correo,
-        pqr_cargada: pqr_caso.pqr_cargada,
-        carta_url: pqr_caso.carta_url,
-        pqr_url: "",//archivoAdjunto?.ruta_archivo || null,
+        id: pqr_caso?.id || null,
+        agente_lectura: pqr_caso?.agente_lectura || null,
+        agente_pclaves: pqr_caso?.agente_pclaves?.split(",") || null,
+        agente_clasificacion: pqr_caso?.agente_clasificacion || null,
+        agente_decision: pqr_caso?.agente_decision || null,
+        cliente_nombre: pqr_caso?.cliente_nombre || null,
+        cliente_nic: pqr_caso?.cliente_nic || null,
+        cliente_direccion: pqr_caso?.cliente_direccion || null,
+        cliente_correo: pqr_caso?.cliente_correo || null,
+        pqr_cargada: pqr_caso?.pqr_cargada || false,
+        carta_url: pqr_caso?.carta_url || null,
+        pqr_url: pqr_caso?.pqr_archivo_ruta || null,
+        is_oficina_virtual: pqr_caso?.origen?.oficina_virtual || false,
+        is_verbales: pqr_caso?.origen?.verbales || false,
         estado: {
-          id: pqr_caso.estado.id,
-          descripcion: pqr_caso.estado.descripcion
+          id: pqr_caso?.estado?.id || null,
+          descripcion: pqr_caso?.estado?.descripcion || null
         },
-        historial: pqr_caso.historial.map(item => ({
+        historial: pqr_caso?.historial?.map(item => ({
           id: item.id,
           estado_id: item.estado.id,
           estado: item.estado.descripcion,
           marcado: item.marcado,
           fecha_marcado: item.fecha_marcado
-        })),
-        chat: pqr_caso.chat.map(item => ({
+        })) || [],
+        chat: pqr_caso?.chat?.map(item => ({
           id: item.id,
           rol: item.rol,
           nombre: item.nombre,
@@ -122,7 +239,12 @@ export class BandejaService {
           archivo_url: item.archivo_url,
           archivo_type: item.archivo_type,
           fecha: item.fecha,
-        }))
+        })) || [],
+        checklist: pqr_caso?.checklist?.map(item => ({
+          id: item.id,
+          descripcion: item.descripcion,
+          marcado: item.marcado
+        })) || []
       };
     }
     catch (error) {
@@ -145,7 +267,10 @@ export class BandejaService {
 
       console.log("⌛ Consultando pqr ...");
 
-      const pqrCaso = await pqrCasoEntity.findOne({ where: { id: requestData.id, eliminado: false } });
+      const pqrCaso = await pqrCasoEntity.findOne({
+        relations: { origen: true },
+        where: { id: requestData.id, eliminado: false }
+      });
 
       if (pqrCaso == null) {
         throw new BadRequestException("No se encontró caso relacionado.");
@@ -363,7 +488,7 @@ export class BandejaService {
 
       const pqrCaso = await pqrCasoEntity.findOne({
         relations: { origen: true },
-        where: { id: data.id, eliminado: false } 
+        where: { id: data.id, eliminado: false }
       });
 
       if (pqrCaso == null) {
@@ -392,6 +517,17 @@ export class BandejaService {
       const file_id = `${pqrCaso.origen.rad_open}_${this.timeStamp()}`
       const file_path = `${carpeta_pqr[proyecto]}/${file_id}${file_ext}`;
 
+      const agente_response: Partial<IChatPqrResponse> = {
+        estado_id: pqrEStado["Pendiente Procesar"],
+        pqr: {
+          cargada: true,
+          path: file_path,
+          resaltar: []
+        },
+        historial: [],
+        checklist: []
+      };
+
       /** Cargue de archivo a S3 */
       const command = new PutObjectCommand({
         Bucket: this.config.get<string>("s3.bucket")!,
@@ -404,60 +540,16 @@ export class BandejaService {
       await this.s3.send(command);
 
       console.log("Archivo PQR cargado ✅");
-      console.log("⌛ Consultado al Modelo IA ...");
-
-      const generate = await firstValueFrom(
-        this.http.post<IChatResponse>(agente_api, form, {
-          headers: form.getHeaders()
-        })
-      );
-
-      console.log("Modelo respodio exitosamente! ✅");
-
-      session.chat.session_id = generate.data.session_id;
-
-      const agente_response: IChatPqrResponse = {
-        lectura: generate.data?.processing_data?.claim_summary,
-        clasificacion: [
-          `1. ${generate.data?.processing_data?.classification_result?.claim_category}\n`,
-          `2. ${generate.data?.processing_data?.classification_result?.claim_subcategory}\n`
-        ].join(""),
-        decision: [
-          `${generate.data?.response}\n`,
-          `- ${generate.data?.processing_data?.decision_result?.decision}\n`
-        ].join(""),
-        cliente: {
-          nombre: generate.data?.processing_data?.extraction_data?.nombre_usuario,
-          correo: generate.data?.processing_data?.extraction_data?.email,
-          direccion: generate.data?.processing_data?.extraction_data?.direccion,
-          nic: generate.data?.processing_data?.extraction_data?.nic
-        },
-        pqr: {
-          cargada: true,
-          path: file_path,
-          resaltar: generate.data?.processing_data?.classification_metadata?.keywords_found
-        },
-        historial: []
-      };
-
       console.log("⌛ Actualizado el caso PQR ...");
 
       /** Registra el caso pqr */
       await this.dts.transaction(async (manager) => {
         await manager.update(PqrCasoEntity, { id: data.id }, {
-          agente_lectura: agente_response.lectura,
-          agente_pclaves: agente_response.pqr.resaltar?.join(","),
-          agente_clasificacion: agente_response.clasificacion,
-          agente_decision: agente_response.decision,
-          cliente_nombre: agente_response.cliente.nombre,
-          cliente_nic: agente_response.cliente.nic.toString(),
-          cliente_direccion: agente_response.cliente.direccion,
-          cliente_correo: agente_response.cliente.correo,
           pqr_cargada: true,
           pqr_archivo_nombre: file.originalname,
           pqr_archivo_ruta: file_path,
           pqr_archivo_tipo: file.mimetype,
-          estado_id: pqrEStado['Procesado - Clasificado']
+          estado_id: pqrEStado['Pendiente Procesar']
         });
       });
 
@@ -469,13 +561,8 @@ export class BandejaService {
         const fecha = new Date();
 
         //** actualiza estados */
-        await manager.update(PqrHistorialEntity, 
+        await manager.update(PqrHistorialEntity,
           { caso_id: data.id, estado_id: pqrEStado["Pendiente Procesar"] },
-          { marcado: true, fecha_marcado: fecha.toISOString() }
-        );
-
-        await manager.update(PqrHistorialEntity, 
-          { caso_id: data.id, estado_id: pqrEStado["Procesado - Clasificado"] },
           { marcado: true, fecha_marcado: fecha.toISOString() }
         );
       });
@@ -497,10 +584,97 @@ export class BandejaService {
         estado: item.estado.descripcion,
         fecha_marcado: item.fecha_marcado,
         marcado: item.marcado
-      }));
+      })),
 
-      console.log("Historico generado ✅");
-      console.log("Todo OK ✅")
+        console.log("Historico generado ✅");
+      console.log("⌛ Registrando checklist ...");
+
+      await this.dts.transaction(async (manager) => {
+        const items = [
+          "Nombre del reclamante", "NIC", "Correo electrónico", "Dirección fisíca",
+          "Ortografía", "Sintaxis", "Texo legal"
+        ];
+
+        for (const descripcion of items) {
+          const check = await manager.save(PqrChecklistEntity, { caso_id: data.id, descripcion });
+          agente_response.checklist?.push({
+            id: check.id,
+            descripcion: check.descripcion,
+            marcado: check.marcado
+          });
+        }
+      });
+
+      console.log("Checklist registrado ✅");
+      console.log("Todo OK ✅");
+
+      const obs = this.http.post<IChatResponse>(agente_api, form, {
+        headers: form.getHeaders(),
+        timeout: 5 * 60 * 1000,
+        maxRedirects: 5
+      });
+
+      console.log("⌛ Consultado al Modelo IA ...");
+
+      obs.subscribe({
+        next: async (generate) => {
+          console.log("Modelo respodio exitosamente! ✅");
+
+          /** registra la sesion del modelo */
+          session.chat.session_id = generate.data.session_id;
+
+          console.log("⌛ Actualizado el caso PQR ...");
+
+          const clasificacion = [
+            `1. ${generate.data?.processing_data?.classification_result?.claim_category}\n`,
+            `2. ${generate.data?.processing_data?.classification_result?.claim_subcategory}\n`
+          ].join("");
+
+          const decision = [
+            `${generate.data?.response}\n`,
+            `- ${generate.data?.processing_data?.decision_result?.decision}\n`
+          ].join("");
+
+          /** Registra el caso pqr */
+          await this.dts.transaction(async (manager) => {
+            await manager.update(PqrCasoEntity, { id: data.id }, {
+              agente_lectura: generate.data?.processing_data?.claim_summary,
+              agente_pclaves: generate.data?.processing_data?.classification_metadata?.keywords_found.join(","),
+              agente_clasificacion: clasificacion,
+              agente_decision: decision,
+              cliente_nombre: generate.data?.processing_data?.extraction_data?.nombre_usuario,
+              cliente_nic: generate.data?.processing_data?.extraction_data?.nic,
+              cliente_direccion: generate.data?.processing_data?.extraction_data?.direccion,
+              cliente_correo: generate.data?.processing_data?.extraction_data?.email,
+              estado_id: pqrEStado['Procesado - Clasificado']
+            });
+          });
+
+          console.log("Caso PQR actualizado ✅");
+          console.log("⌛ Actualizadon estados historico ...");
+
+          /** Actualiza el historico de estados */
+          await this.dts.transaction(async (manager) => {
+            const fecha = new Date();
+
+            await manager.update(PqrHistorialEntity,
+              { caso_id: data.id, estado_id: pqrEStado["Procesado - Clasificado"] },
+              { marcado: true, fecha_marcado: fecha.toISOString() }
+            );
+          });
+
+          console.log("Historico de estado actualizado ✅");
+          console.log("Todo OK ✅");
+          this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+        },
+        error: (error) => {
+          if (error instanceof AxiosError) {
+            if (error.status == HttpStatus.GATEWAY_TIMEOUT) {
+              this.gateway.server.emit("MODEL_PQR_TIMEOUT", { id: session.id });
+            }
+          }
+        }
+      });
 
       return agente_response;
     }
@@ -556,15 +730,25 @@ export class BandejaService {
   private async get_pqr_estado() {
     const pqrEstadosEntity = this.dts.getRepository(PqrEstadoEntity);
     const pqrEstado = await pqrEstadosEntity.findBy({ eliminado: false });
-    
+
     return pqrEstado.reduce<Record<string, number>>((acum, item) => {
       acum[item.descripcion] = item.id
       return acum;
     }, {});
   }
+
+  private async scan_all_agente_clasificacion_semantica() {
+    const command = new ScanCommand({
+      TableName: "Agente_clasificaciones_semantica",
+      ProjectionExpression: "payload, context"
+    });
+
+    const result = await this.dnm.send(command);
+    return result.Items as Partial<AgenteCSResponse>[];
+  }
 }
 
-const chat_response = (response:any) => {
+const chat_response = (response: any) => {
   return `
 **Lectura:**  
 ${response.data?.processing_data?.claim_summary}

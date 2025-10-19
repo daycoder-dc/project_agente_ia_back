@@ -1,4 +1,6 @@
+import { EventsGatewayModule } from "@shared/events-gateway/events-gateway.module";
 import { AWSDynamoDbModule } from "@shared/aws-dynamo/aws-dynamo.module";
+import { PqrRegistroOvS3Entity } from "./entity/pqr_registros_ov_s3";
 import { PqrUnificadaEntity } from "./entity/pqr_unificada";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
@@ -26,8 +28,10 @@ import { Module } from "@nestjs/common";
       PqrChatEntity,
       PqrChecklistEntity,
       PqrUnificadaEntity,
+      PqrRegistroOvS3Entity,
       PqrCasoEntity,
-    ])
+    ]),
+    EventsGatewayModule
   ],
   controllers: [
     BandejaController

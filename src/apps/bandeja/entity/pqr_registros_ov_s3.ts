@@ -1,0 +1,75 @@
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
+import { PqrUnificadaEntity } from "./pqr_unificada";
+
+@Entity({ schema: "data_general", name: "registros_ov_s3" })
+export class PqrRegistroOvS3Entity {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column({ type: "varchar", nullable: true })
+  nombre_archivo: string | null;
+
+  @Column({ type: "int", default: 0 })
+  tamano_archivo: number;
+
+  @Column({ type: "varchar", nullable: true })
+  tipo_archivo: string | null;
+
+  @Column({ type: "varchar", nullable: true })
+  hash_archivo: string | null;
+
+  @Column({ type: "varchar",  nullable: true })
+  clave_s3: string | null;
+
+  @Column({ type: "varchar", nullable: true })
+  numero_reclamo_sgc: string | null;
+
+  @Column({ type: "varchar", nullable: true })
+  empresa: string | null;
+
+  @Column({ type: "varchar",  nullable: true })
+  tipo_contenido: string | null;
+
+  @Column({ type: "varchar", default: "subido" })
+  estado_carga: string;
+
+  @Column({ type: "varchar", default: "bot" })
+  origen_carga: string;
+
+  @Column({ type: "bool", default: true })
+  procesado: boolean;
+
+  @Column({ type: "bool", default: false })
+  sincronizado_bd: boolean;
+
+  @Column({ type: "bool", default: false })
+  requiere_resubida: boolean;
+
+  @Column({ type: "jsonb", nullable: true })
+  metadatos: Record<string, any> | null;
+
+  @Column({ type: "text", nullable: true })
+  observaciones: string | null;
+
+  @Column({ type: "int", default: 1, nullable: true })
+  intentos_carga: number;
+
+  @Column({ type: "text", nullable: true })
+  ultimo_error: string | null;
+
+  @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP", nullable: true })
+  fecha_carga: string | null;
+
+  @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP", nullable: true })
+  fecha_archivo: string | null;
+
+  @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP", nullable: true })
+  fecha_creacion: string | null;
+
+  @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP", nullable: true })
+  fecha_actualizacion: string | null;
+
+  @ManyToOne(() => PqrUnificadaEntity)
+  @JoinColumn({ name: "numero_reclamo_sgc" })
+  origen: PqrUnificadaEntity;
+}
