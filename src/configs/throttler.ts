@@ -17,13 +17,13 @@ import Redis from "ioredis";
               limit: configService.get<number>('rate.limit')!
             }
           ],
-          storage: new ThrottlerStorageRedisService(
-            new Redis({
-              host: configService.get<string>("database.rd.host"),
-              port: configService.get<number>("database.rd.port"),
-              password: configService.get<string>("database.rd.pass")
-            })
-          )
+          // storage: new ThrottlerStorageRedisService(
+          //   new Redis({
+          //     host: configService.get<string>("database.rd.host"),
+          //     port: configService.get<number>("database.rd.port"),
+          //     password: configService.get<string>("database.rd.pass")
+          //   })
+          // )
         }
       }
     })
