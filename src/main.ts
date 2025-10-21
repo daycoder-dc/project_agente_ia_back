@@ -58,31 +58,35 @@ async function bootstrap() {
   app.use(cookieParser(cookie_secret));
 
   app.use(helmet({
-    crossOriginResourcePolicy: {
-      policy: 'cross-origin'
-    }
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: false,
+    crossOriginOpenerPolicy: false,
+    contentSecurityPolicy: false
   }));
 
-  // const redisClient = createClient({
-  //   socket: {
-  //     host: rd_host,
-  //     port: rd_port,
-  //   },
-  //   password: rd_pass
-  // });
+  const redisClient = createClient({
+    socket: {
+      host: rd_host,
+      port: rd_port,
+    },
+    password: rd_pass
+  });
 
-  // await redisClient.connect();
+  await redisClient.connect();
 
   app.use(session({
-    // store: new RedisStore({
-    //   client: redisClient,
-    // }),
+    store: new RedisStore({
+      client: redisClient,
+    }),
     secret: session_secret!,
     name: "eccentric",
     resave: false,
     saveUninitialized: false,
     cookie: {
+      httpOnly: true,
+      secure: false,
       sameSite: "lax",
+      path: "/"
     }
   }));
 
