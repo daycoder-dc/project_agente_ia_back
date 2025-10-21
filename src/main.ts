@@ -60,6 +60,7 @@ async function bootstrap() {
   app.use(helmet({
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: false,
+    crossOriginOpenerPolicy: false,
     contentSecurityPolicy: false
   }));
 
