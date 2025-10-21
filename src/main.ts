@@ -89,7 +89,10 @@ async function bootstrap() {
     resave: false,
     saveUninitialized: false,
     cookie: {
+      httpOnly: true,
+      secure: false,
       sameSite: "lax",
+      path: "/"
     }
   }));
 

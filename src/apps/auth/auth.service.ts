@@ -117,13 +117,15 @@ export class AuthService {
     /** Cookie para la autenticación */
     res.cookie(COOKIE_LOGIN, token, {
       httpOnly: true,
-      secure: true,
-      sameSite: "lax"
+      secure: false,
+      sameSite: "lax",
+      path: "/"
     });
 
     /** Cookie para el login */
     res.cookie(COOKIE_LOGOUT, "", {
-      maxAge: 0
+      maxAge: 0,
+      path: "/"
     });
 
     /** Sesión del usuarios */
