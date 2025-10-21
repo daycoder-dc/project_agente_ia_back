@@ -56,7 +56,7 @@ export class PqrCasoEntity {
   estado_id: number;
 
   @Column({ type: "bool", nullable: true, default: false })
-  on_dynamo: boolean;
+  processed: boolean;
 
   @Column({ type: "boolean", default: false })
   eliminado: boolean;

@@ -69,7 +69,7 @@ export class PqrRegistroOvS3Entity {
   @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP", nullable: true })
   fecha_actualizacion: string | null;
 
-  @ManyToOne(() => PqrUnificadaEntity)
-  @JoinColumn({ name: "numero_reclamo_sgc" })
-  origen: PqrUnificadaEntity;
+  @ManyToOne(() => PqrUnificadaEntity, { createForeignKeyConstraints: false })
+  @JoinColumn({ name: "numero_reclamo_sgc", referencedColumnName: "rad_open" })
+  origen: PqrUnificadaEntity | null;
 }

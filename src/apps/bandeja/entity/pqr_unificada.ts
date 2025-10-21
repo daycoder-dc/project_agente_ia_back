@@ -1,4 +1,5 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne, OneToMany } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToOne } from 'typeorm';
+import { PqrRegistrosResponseS3Entity } from './pqr_registros_response_s3';
 import type { PqrRegistroOvS3Entity } from './pqr_registros_ov_s3';
 import type { PqrCasoEntity } from './pqr-caso';
 
@@ -49,6 +50,9 @@ export class PqrUnificadaEntity {
   @OneToOne("PqrCasoEntity", (rel: PqrCasoEntity) => rel.origen)
   caso: PqrCasoEntity | null;
 
-  @OneToMany("PqrRegistroOvS3Entity", (rel: PqrRegistroOvS3Entity) => rel.origen)
-  registros_ov: PqrRegistroOvS3Entity[];
+  @OneToOne("PqrRegistroOvS3Entity", (rel: PqrRegistroOvS3Entity) => rel.origen)
+  registros_ov: PqrRegistroOvS3Entity | null;
+
+  @OneToOne("PqrRegistrosResponseS3Entity", (rel: PqrRegistrosResponseS3Entity) => rel.origen)
+  registro_carta: PqrRegistrosResponseS3Entity | null;
 }

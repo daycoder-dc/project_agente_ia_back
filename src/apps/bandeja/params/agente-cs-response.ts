@@ -19,23 +19,5 @@ export interface AgenteCSResponse {
     extracted_text: string
     subcategoria: string
   }
-  context: {
-    document_context: {
-      detection_confidence: number
-      nic: number
-      rad_open: string
-      customer_name: string
-      detected_company: string
-    }
-    pqr_identifiers: {
-      nic: number
-      rad_open: any
-      claim_radicado_pqr: string
-      company_claim_id: string
-    }
-    classification_strategy: string
-    claim_category: string
-    classification_confidence: number
-    claim_subcategory: string
-  }
+  estado: string
 }

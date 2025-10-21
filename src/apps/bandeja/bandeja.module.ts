@@ -1,4 +1,5 @@
 import { EventsGatewayModule } from "@shared/events-gateway/events-gateway.module";
+import { PqrRegistrosResponseS3Entity } from "./entity/pqr_registros_response_s3";
 import { AWSDynamoDbModule } from "@shared/aws-dynamo/aws-dynamo.module";
 import { PqrRegistroOvS3Entity } from "./entity/pqr_registros_ov_s3";
 import { PqrUnificadaEntity } from "./entity/pqr_unificada";
@@ -29,6 +30,7 @@ import { Module } from "@nestjs/common";
       PqrChecklistEntity,
       PqrUnificadaEntity,
       PqrRegistroOvS3Entity,
+      PqrRegistrosResponseS3Entity,
       PqrCasoEntity,
     ]),
     EventsGatewayModule

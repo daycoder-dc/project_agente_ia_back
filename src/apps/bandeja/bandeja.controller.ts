@@ -20,8 +20,8 @@ export class BandejaController {
   @ApiOperation({ summary: "Obtiene la información del pqr"})
   @ApiResponse({ status: 200, type: BandejaPqrInfoDto })
   @Get("pqr-info")
-  async fineOne(@Query("id") id: number) {
-    return this.service.fineOne(id);
+  async fineOne(@Session() session: any, @Query("id") id: number) {
+    return this.service.fineOne(session.usuario, id);
   }
 
   @ApiOperation({ summary: "Chat IA"})
