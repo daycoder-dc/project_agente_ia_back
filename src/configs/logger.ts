@@ -1,6 +1,6 @@
-import { Module } from "@nestjs/common";
 import { Request, Response } from "express";
 import { LoggerModule } from "nestjs-pino";
+import { Module } from "@nestjs/common";
 
 @Module({
   imports: [

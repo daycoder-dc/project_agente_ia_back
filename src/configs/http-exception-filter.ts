@@ -12,7 +12,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       response.cookie("rubbing", "true", {
         httpOnly: false,
         secure: false,
-        sameSite: "lax"
+        sameSite: "lax",
+        path: "/"
       });
     }
 

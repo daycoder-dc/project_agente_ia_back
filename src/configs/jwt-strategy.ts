@@ -18,7 +18,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         return null;
       },
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>("jwt.secret")!
+      secretOrKey: configService.get<any>("jwt.secret")
     })
   }
 
