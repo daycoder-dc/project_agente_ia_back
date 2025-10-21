@@ -1,16 +1,17 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import { PqrCasoEntity } from "./pqr-caso";
+import { PqrEstadoEntity } from "./pqr-estado";
 
 @Entity({ schema: "hla_adm", name: "pqr_historial" })
 export class PqrHistorialEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ type: "int" })
+  @Column({ type: "int4" })
   caso_id: number;
 
-  @Column({ type: "varchar" })
-  estado: string;
+  @Column({ type: "int4" })
+  estado_id: number;
 
   @Column({ type: "bool", default: false })
   marcado: boolean;
@@ -27,4 +28,8 @@ export class PqrHistorialEntity {
   @ManyToOne(() => PqrCasoEntity)
   @JoinColumn({ name: "caso_id" })
   caso: PqrCasoEntity;
+
+  @ManyToOne(() => PqrEstadoEntity)
+  @JoinColumn({ name: "estado_id" })
+  estado: PqrEstadoEntity;
 }

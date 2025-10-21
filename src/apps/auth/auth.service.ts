@@ -445,8 +445,8 @@ export interface ISessionUsuario {
   proyecto: {
     id: number;
     nombre: string;
-  }
+  };
   chat: {
     session_id: string
-  }
+  };
 }

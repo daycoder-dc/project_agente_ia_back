@@ -6,52 +6,49 @@ export class BandejaDto {
   id: number;
 
   @ApiProperty()
-  rad_open: string;
+  tabla_origen: string;
 
   @ApiProperty()
-  rad_mercurio: string;
+  rad_open: string | null;
 
   @ApiProperty()
-  asunto: string;
+  rad_mercurio: string | null;
 
   @ApiProperty()
-  tipo_pqr: string;
+  asunto: string | null;
 
   @ApiProperty()
-  nic: string;
+  tipo_pqr: string | null;
 
   @ApiProperty()
-  dias_habiles: number;
+  nic: string | null;
 
   @ApiProperty()
-  fecha_vencimiento: string;
+  dias_habiles: number | null;
 
   @ApiProperty()
-  fecha_radicacion: string;
+  fecha_vencimiento: string | null;
 
   @ApiProperty()
-  resumen_caso: string;
+  fecha_radicacion: string | null;
+
+  @ApiProperty()
+  resumen_caso: string | null;
+
+  @ApiProperty()
+  verbales: boolean;
+
+  @ApiProperty()
+  oficina_virtual: boolean;
 
   @ApiProperty()
   estado_agente: string;
-
-  @ApiProperty()
-  tabla: string;
-
-  @ApiProperty()
-  nombre_reclamante: string;
-
-  @ApiProperty()
-  direccion_fisica: string;
-
-  @ApiProperty()
-  correo: string;
 }
 
 @ApiSchema({ name: "BandejaPqrInfoResponse" })
 export class BandejaPqrInfoDto {
   @ApiProperty({ type: "number" })
-  id: number;
+  id: number | null;
 
   @ApiProperty({ type: "string", nullable: true })
   agente_lectura: string | null;
@@ -89,6 +86,12 @@ export class BandejaPqrInfoDto {
   @ApiProperty({ type: "string", nullable: true })
   pqr_url: string | null;
 
+  @ApiProperty({ type: "boolean"})
+  is_verbales: boolean;
+
+  @ApiProperty({ type: "boolean" })
+  is_oficina_virtual: boolean;
+
   @ApiProperty({
     type: "object",
     properties: {
@@ -97,8 +100,8 @@ export class BandejaPqrInfoDto {
     }
   })
   estado: {
-    id: number;
-    descripcion: string;
+    id: number | null;
+    descripcion: string | null;
   };
 
   @ApiProperty({
@@ -115,6 +118,7 @@ export class BandejaPqrInfoDto {
   })
   historial: {
     id: number;
+    estado_id: number;
     estado: string;
     marcado: boolean;
     fecha_marcado: string | null
@@ -145,5 +149,22 @@ export class BandejaPqrInfoDto {
     archivo_url: string | null;
     archivo_type: string | null;
     fecha: string;
+  } [];
+
+  @ApiProperty({
+    type: "array",
+    items: {
+      type: "object",
+      properties: {
+        id: { type: "number" },
+        descripcion: { type: "string" },
+        marcado: { type: "boolean" }
+      }
+    }
+  })
+  checklist: {
+    id: number;
+    descripcion: string;
+    marcado: boolean;
   } []
 }

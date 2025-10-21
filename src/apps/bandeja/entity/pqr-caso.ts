@@ -1,6 +1,7 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn } from "typeorm";
 import type { PqrChecklistEntity } from "./pqr-checklist";
 import type { PqrHistorialEntity } from "./pqr-historial";
+import { PqrUnificadaEntity } from "./pqr_unificada";
 import type { PqrChatEntity } from "./pqr-chat";
 import { PqrEstadoEntity } from "./pqr-estado";
 
@@ -11,12 +12,6 @@ export class PqrCasoEntity {
 
   @Column({ type: "int" })
   origen_id: number;
-
-  @Column({ type: "varchar", length: 100 })
-  origen_tabla: string;
-
-  @Column({ type: "text", nullable: true })
-  origen_rad_open: string | null;
 
   @Column({ type: "text", nullable: true })
   agente_lectura: string | null;
@@ -45,11 +40,23 @@ export class PqrCasoEntity {
   @Column({ type: "boolean", default: false })
   pqr_cargada: boolean;
 
+  @Column({ type: "varchar", nullable: true })
+  pqr_archivo_nombre: string | null;
+
+  @Column({ type: "text", nullable: true })
+  pqr_archivo_ruta: string | null;
+
+  @Column({ type: "varchar", nullable: true })
+  pqr_archivo_tipo: string | null;
+
   @Column({ type: "text", nullable: true })
   carta_url: string | null;
 
   @Column({ type: "int" })
   estado_id: number;
+
+  @Column({ type: "bool", nullable: true, default: false })
+  processed: boolean;
 
   @Column({ type: "boolean", default: false })
   eliminado: boolean;
@@ -69,4 +76,8 @@ export class PqrCasoEntity {
 
   @OneToMany("PqrChecklistEntity", (rel: PqrChecklistEntity) => rel.caso)
   checklist: PqrChecklistEntity[];
+
+  @OneToOne(() => PqrUnificadaEntity)
+  @JoinColumn({ name: "origen_id"})
+  origen: PqrUnificadaEntity;
 }

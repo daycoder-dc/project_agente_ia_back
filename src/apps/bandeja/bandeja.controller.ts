@@ -13,15 +13,15 @@ export class BandejaController {
   @ApiOperation({ summary: "Obtiene todos los registros de las base de datos de mercurio o afinia" })
   @ApiResponse({ type: [ BandejaDto ]})
   @Get("all")
-  async findAll(@Session() session: any) {
-    return this.service.findAll(session.usuario);
+  async findAll() {
+    return this.service.findAll();
   }
 
   @ApiOperation({ summary: "Obtiene la información del pqr"})
   @ApiResponse({ status: 200, type: BandejaPqrInfoDto })
   @Get("pqr-info")
-  async fineOne(@Query("id") id: number, @Query("table") table: string, @Query("rad_open") rad_open: string, @Session() session: any) {
-    return this.service.fineOne(id, table, rad_open, session.usuario);
+  async fineOne(@Session() session: any, @Query("id") id: number) {
+    return this.service.fineOne(session.usuario, id);
   }
 
   @ApiOperation({ summary: "Chat IA"})
@@ -33,8 +33,8 @@ export class BandejaController {
 
   @ApiExcludeEndpoint()
   @Get("download-report")
-  async download_report(@Res() res: Response, @Session() session:any) {
-    return this.service.download_report(res, session.usuario);
+  async download_report(@Res() res: Response) {
+    return this.service.download_report(res);
   }
 
   @ApiOperation({ summary: "Cargar un pqr al agente" })
@@ -46,7 +46,7 @@ export class BandejaController {
 
   @ApiExcludeEndpoint()
   @Get("download-file")
-  async s3_download(@Session() session: any, @Query("path") path: string, @Res() res: Response) {
-    return this.service.s3_download(session.usuario, path, res);
+  async s3_download(@Query("path") path: string, @Res() res: Response) {
+    return this.service.s3_download(path, res);
   }
 }

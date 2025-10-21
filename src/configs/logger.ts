@@ -17,17 +17,10 @@ import { LoggerModule } from "nestjs-pino";
         },
         serializers: {
           req(req: Request) {
-            return {
-              method: req.method,
-              url: req.url,
-              params: req.params,
-              query: req.query
-            }
+            return `${req.method} - ${req.url}`
           },
           res(res: Response) {
-            return {
-              statusCode: res.statusCode
-            }
+            return `status - ${res.statusCode}`
           }
         }
       }
