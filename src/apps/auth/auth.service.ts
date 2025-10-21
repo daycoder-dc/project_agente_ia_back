@@ -119,7 +119,7 @@ export class AuthService {
 
     /** Cookie para la autenticación */
     res.cookie(COOKIE_LOGIN, token, {
-      httpOnly: false,
+      httpOnly: true,
       secure: false,
       sameSite: "none",
       path: "/"
