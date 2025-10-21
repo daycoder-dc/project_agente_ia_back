@@ -58,8 +58,15 @@ async function bootstrap() {
   app.use(cookieParser(cookie_secret));
 
   app.use(helmet({
-    crossOriginResourcePolicy: {
-      policy: 'cross-origin'
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'", 'http:', 'https:'],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https:', 'http:'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https:', 'http:'],
+        imgSrc: ["'self'", 'data:', 'https:', 'http:'],
+      }
     }
   }));
 
