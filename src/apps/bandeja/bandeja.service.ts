@@ -150,10 +150,22 @@ export class BandejaService {
 
           await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEStado['Procesado - Clasificado'] });
           await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEStado['Carta Proyectada'] });
+
+          console.log("⌛ Registrando checklist ...");
+
+          const items = [
+            "Nombre del reclamante", "NIC", "Correo electrónico", "Dirección fisíca",
+            "Ortografía", "Sintaxis", "Texo legal"
+          ];
+
+          for (const descripcion of items) {
+            await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
+          }
         });
 
         console.log("✅ Pqr registrado");
         console.log("✅ Historico de estados registrado");
+        console.log("✅ Checklist registrado");
         console.log("⌛ Consultando nuevamente el pqr registrado ...");
 
         return this.fineOne(session, id);
@@ -163,24 +175,26 @@ export class BandejaService {
 
       /** Cargue temporal de la carta proyectada */
       if (pqr_caso.estado_id == pqrEStado["Procesado - Clasificado"]) {
-        console.log("⌛ Actualizando estado con carta proyectada ...");
+        if (pqr_caso.origen.registro_carta?.clave_s3 != null) {
+          console.log("⌛ Actualizando estado con carta proyectada ...");
 
-        await this.dts.transaction(async (manager) => {
-          await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
-            estado_id: pqrEStado["Carta Proyectada"],
-            carta_url: pqr_caso.origen.registro_carta?.clave_s3 || null
+          await this.dts.transaction(async (manager) => {
+            await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
+              estado_id: pqrEStado["Carta Proyectada"],
+              carta_url: pqr_caso.origen.registro_carta?.clave_s3 || null
+            });
+
+            console.log("⌛ Actualizando historico de estado ...");
+
+            await manager.update(PqrHistorialEntity, { caso_id: pqr_caso.id, estado_id: pqrEStado["Carta Proyectada"] }, { marcado: true });
+
+            console.log("✅ Historico actualizado");
           });
 
-          console.log("⌛ Actualizando historico de estado ...");
+          console.log("✅ Pqr - con carta proyectada");
 
-          await manager.update(PqrHistorialEntity, { caso_id: pqr_caso.id, estado_id: pqrEStado["Carta Proyectada"] }, { marcado: true });
-
-          console.log("✅ Historico actualizado");
-        });
-
-        console.log("✅ Pqr - con carta proyectada");
-
-        return this.fineOne(session, id);
+          return this.fineOne(session, id);
+        }
       }
 
       /** Validación para los casos de verbales y oficina virtual */
@@ -296,7 +310,7 @@ export class BandejaService {
                     await this.dts.transaction(async (manager) => {
                       await manager.update(PqrCasoEntity, { id: pqr_caso?.id }, {
                         agente_lectura: res.data.output.claim_summary || null,
-                        agente_pclaves: res.data.output.classification_result.metadata.keywords_found.join(',') || null,
+                        agente_pclaves: res.data.output.classification_result.metadata.keywords_found?.join(',') || null,
                         agente_decision: res.data.output.decision_justification || null,
                         agente_clasificacion: clasificacion,
                         cliente_nombre: res.data.output.customer_name || null,
@@ -535,7 +549,7 @@ export class BandejaService {
         });
 
         console.log("Respuesta del modelo IA registrada ✅");
-        
+
         return {
           message: dataModel.text,
           timestamp: dataModel.fecha
@@ -754,28 +768,9 @@ export class BandejaService {
         estado: item.estado.descripcion,
         fecha_marcado: item.fecha_marcado,
         marcado: item.marcado
-      })),
+      }));
 
-        console.log("Historico generado ✅");
-      console.log("⌛ Registrando checklist ...");
-
-      await this.dts.transaction(async (manager) => {
-        const items = [
-          "Nombre del reclamante", "NIC", "Correo electrónico", "Dirección fisíca",
-          "Ortografía", "Sintaxis", "Texo legal"
-        ];
-
-        for (const descripcion of items) {
-          const check = await manager.save(PqrChecklistEntity, { caso_id: data.id, descripcion });
-          agente_response.checklist?.push({
-            id: check.id,
-            descripcion: check.descripcion,
-            marcado: check.marcado
-          });
-        }
-      });
-
-      console.log("Checklist registrado ✅");
+      console.log("Historico generado ✅");
       console.log("Todo OK ✅");
 
       const obs = this.http.post<IChatResponse>(agente_api, form, {
@@ -808,14 +803,14 @@ export class BandejaService {
           /** Registra el caso pqr */
           await this.dts.transaction(async (manager) => {
             await manager.update(PqrCasoEntity, { id: data.id }, {
-              agente_lectura: generate.data?.processing_data?.claim_summary,
-              agente_pclaves: generate.data?.processing_data?.classification_metadata?.keywords_found.join(","),
+              agente_lectura: generate.data?.processing_data?.claim_summary || null,
+              agente_pclaves: generate.data?.processing_data?.classification_metadata?.keywords_found?.join(",") || null,
               agente_clasificacion: clasificacion,
               agente_decision: decision,
-              cliente_nombre: generate.data?.processing_data?.extraction_data?.nombre_usuario,
-              cliente_nic: generate.data?.processing_data?.extraction_data?.nic,
-              cliente_direccion: generate.data?.processing_data?.extraction_data?.direccion,
-              cliente_correo: generate.data?.processing_data?.extraction_data?.email,
+              cliente_nombre: generate.data?.processing_data?.extraction_data?.nombre_usuario || null,
+              cliente_nic: generate.data?.processing_data?.extraction_data?.nic || null,
+              cliente_direccion: generate.data?.processing_data?.extraction_data?.direccion || null,
+              cliente_correo: generate.data?.processing_data?.extraction_data?.email || null,
               estado_id: pqrEStado['Procesado - Clasificado']
             });
           });
