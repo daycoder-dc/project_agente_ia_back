@@ -57,18 +57,11 @@ async function bootstrap() {
 
   app.use(cookieParser(cookie_secret));
 
-  // app.use(helmet({
-  //   crossOriginEmbedderPolicy: false,
-  //   crossOriginResourcePolicy: { policy: 'cross-origin' },
-  //   contentSecurityPolicy: {
-  //     directives: {
-  //       defaultSrc: ["'self'", 'http:', 'https:'],
-  //       scriptSrc: ["'self'", "'unsafe-inline'", 'https:', 'http:'],
-  //       styleSrc: ["'self'", "'unsafe-inline'", 'https:', 'http:'],
-  //       imgSrc: ["'self'", 'data:', 'https:', 'http:'],
-  //     }
-  //   }
-  // }));
+  app.use(helmet({
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false
+  }));
 
   const redisClient = createClient({
     socket: {
@@ -91,7 +84,7 @@ async function bootstrap() {
     cookie: {
       httpOnly: true,
       secure: false,
-      sameSite: "none",
+      sameSite: "lax",
       path: "/"
     }
   }));
