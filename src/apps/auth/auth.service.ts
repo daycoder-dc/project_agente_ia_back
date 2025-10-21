@@ -115,15 +115,13 @@ export class AuthService {
     const token = this.jwt.sign({ sub: usuarioEnt.id });
 
     /** Cookie para el login */
-    res.cookie(COOKIE_LOGOUT, "", {
-      maxAge: 0
-    });
+    res.cookie(COOKIE_LOGOUT, "", { maxAge: 0 });
 
     /** Cookie para la autenticación */
     res.cookie(COOKIE_LOGIN, token, {
       httpOnly: false,
       secure: false,
-      sameSite: "lax",
+      sameSite: "none",
       path: "/"
     });
 
