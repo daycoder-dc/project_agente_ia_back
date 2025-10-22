@@ -2,6 +2,7 @@ import { UsuariosModule } from "@app/usuarios/usuarios.module";
 import { EmailsModule } from "@shared/emails/emails.module";
 import { AuthController } from "./auth.controller";
 import { JwtTokenConfig } from "@config/jwt-token";
+import { ConfigModule } from "@nestjs/config";
 import { AuthService } from "./auth.service";
 import { Module } from "@nestjs/common";
 
@@ -9,7 +10,8 @@ import { Module } from "@nestjs/common";
   imports: [
     UsuariosModule,
     EmailsModule,
-    JwtTokenConfig
+    JwtTokenConfig,
+    ConfigModule,
   ],
   controllers: [ AuthController ],
   providers: [ AuthService ],

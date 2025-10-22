@@ -11,8 +11,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception.getStatus() == HttpStatus.UNAUTHORIZED) {
       response.cookie("rubbing", "true", {
         httpOnly: true,
-        secure: false,
-        sameSite: "lax",
+        secure: process.env.SERVER_ENV == "pro",
+        sameSite: "none",
         path: "/"
       });
     }
