@@ -85,7 +85,8 @@ async function bootstrap() {
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: env == "pro"
+      secure: env == "pro",
+      sameSite: "lax"
     }
   }));
 
