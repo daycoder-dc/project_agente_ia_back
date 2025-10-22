@@ -11,6 +11,14 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
 
+  cerbot:
+    image: certbot/certbot
+    container_name: certbot_ssl
+    restart: always
+    volumes:
+      - ./cerbot/conf:/etc/letsendcrypt
+      - ./cerbot/www:/var/www/cerbot
+
 networks:
   hla-net:
     external: true
