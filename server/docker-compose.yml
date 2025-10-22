@@ -14,10 +14,9 @@ services:
   certbot:
     image: certbot/certbot
     container_name: server_ssl
-    restart: always
     volumes:
-      - ./cerbot/conf:/etc/letsendcrypt
-      - ./cerbot/www:/var/www/cerbot
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
 
 networks:
   hla-net:
