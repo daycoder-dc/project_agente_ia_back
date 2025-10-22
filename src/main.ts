@@ -3,6 +3,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { Logger, LoggerErrorInterceptor } from 'nestjs-pino';
+import { COOKIE_SESSION } from '@config/constants';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from '@app/app.module';
 import { NestFactory } from '@nestjs/core';
@@ -11,7 +12,6 @@ import cookieParser from 'cookie-parser';
 import session from 'express-session';
 import { createClient } from 'redis';
 import helmet from 'helmet';
-import { COOKIE_SESSION } from '@config/constants';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -33,7 +33,7 @@ async function bootstrap() {
   const rd_pass = configService.get<string>("database.rd.pass");
   const logger = app.get(Logger);
 
-  if (env == "pro") {
+  if (env != "dev") {
     app.set("trust proxy", 1);
   }
 
@@ -86,11 +86,12 @@ async function bootstrap() {
     name: COOKIE_SESSION,
     resave: false,
     saveUninitialized: false,
-    proxy: env == "pro",
+    proxy: env != "dev",
     cookie: {
       httpOnly: true,
-      secure: env == "pro",
-      sameSite: "lax"
+      secure: env != "dev",
+      sameSite: "none",
+      path: "/"
     }
   }));
 
@@ -99,7 +100,7 @@ async function bootstrap() {
   swaggerConfig.setDescription("Documentación");
   swaggerConfig.setVersion("1.0");
   
-  if (env == "pro") {
+  if (env != "dev") {
     swaggerConfig.addServer("/backend");
   }
 
