@@ -3,11 +3,23 @@ services:
     build: .
     image: hla-backend:latest
     container_name: hla-api
+    restart: always
     networks:
       - hla-net
     env_file:
       - .env.prod
+    depends_on:
+      - dbcache
+
+  dbcache:
+    container_name: hla-redis-db
+    image: redis
+    restart: always
+    env_file:
+      - .env.prod
+    command: ["redis-server", "--requirepass", "${RD_PASS}"]
+    networks:
+      - hla-net
 
 networks:
   hla-net:
-    external: true
