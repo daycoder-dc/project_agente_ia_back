@@ -23,6 +23,7 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
   const host = configService.get<string>("server.host");
   const port = configService.get<number>("server.port");
+  const env = configService.get<string>("server.env");
   const cors_origin = configService.get<string>("cors.origin");
   const cookie_secret = configService.get<string>("cookie.secret");
   const session_secret = configService.get<string>("session.secret");
@@ -90,13 +91,16 @@ async function bootstrap() {
     }
   }));
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle("HLA")
-    .setDescription("Documentación")
-    .setVersion("1.0")
-    .build();
+  const swaggerConfig = new DocumentBuilder();
+  swaggerConfig.setTitle("HLA");
+  swaggerConfig.setDescription("Documentación");
+  swaggerConfig.setVersion("1.0");
+  
+  if (env == "pro") {
+    swaggerConfig.addServer("/backend");
+  }
 
-  const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig);
+  const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig.build());
 
   SwaggerModule.setup("api", app, documentFactory, {
     customSiteTitle: "HLA Api rest"

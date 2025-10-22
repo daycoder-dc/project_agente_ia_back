@@ -3,12 +3,10 @@ services:
     build: .
     image: hla-backend:latest
     container_name: hla-api
-    ports:
-      - 3200:3000
     networks:
       - hla-net
     env_file:
-      - .env
+      - .env.prod
 
 networks:
   hla-net:

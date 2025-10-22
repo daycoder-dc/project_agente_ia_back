@@ -1,6 +1,6 @@
 services:
   db:
-    container_name: redis-db
+    container_name: hla-redis-db
     image: redis
     restart: always
     command: ["redis-server", "--requirePass", "S3gur1d4d?"]
