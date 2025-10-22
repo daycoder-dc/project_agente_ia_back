@@ -1,16 +1,25 @@
-version: '3.8'
-
 services:
   api:
     build: .
     image: hla-backend:latest
     container_name: hla-api
-    ports:
-      - 3200:3000
+    restart: always
     networks:
       - hla-net
     env_file:
-      - .env
+      - .env.prod
+    depends_on:
+      - dbcache
+
+  dbcache:
+    container_name: hla-redis-db
+    image: redis
+    restart: always
+    env_file:
+      - .env.prod
+    command: sh -c "redis-server --requirepass $RD_PASS"
+    networks:
+      - hla-net
 
 networks:
   hla-net:

@@ -3,6 +3,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { Logger, LoggerErrorInterceptor } from 'nestjs-pino';
+import { COOKIE_SESSION } from '@config/constants';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from '@app/app.module';
 import { NestFactory } from '@nestjs/core';
@@ -21,15 +22,20 @@ async function bootstrap() {
   });
 
   const configService = app.get(ConfigService);
-  const host = configService.get<string>("server.host");
-  const port = configService.get<number>("server.port");
+  const host = configService.get<any>("server.host");
+  const port = configService.get<any>("server.port");
+  const env = configService.get<string>("server.env");
   const cors_origin = configService.get<string>("cors.origin");
   const cookie_secret = configService.get<string>("cookie.secret");
-  const session_secret = configService.get<string>("session.secret");
+  const session_secret = configService.get<any>("session.secret");
   const rd_host = configService.get<string>("database.rd.host");
   const rd_port = configService.get<number>("database.rd.port");
   const rd_pass = configService.get<string>("database.rd.pass");
   const logger = app.get(Logger);
+
+  if (env != "dev") {
+    app.set("trust proxy", 1);
+  }
 
   app.useLogger(logger);
   app.useGlobalInterceptors(new LoggerErrorInterceptor());
@@ -75,34 +81,36 @@ async function bootstrap() {
   await redisClient.connect();
 
   app.use(session({
-    store: new RedisStore({
-      client: redisClient,
-    }),
-    secret: session_secret!,
-    name: "eccentric",
+    store: new RedisStore({ client: redisClient }),
+    secret: session_secret,
+    name: COOKIE_SESSION,
     resave: false,
     saveUninitialized: false,
+    proxy: env != "dev",
     cookie: {
       httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      secure: env != "dev",
+      sameSite: "none",
       path: "/"
     }
   }));
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle("HLA")
-    .setDescription("Documentación")
-    .setVersion("1.0")
-    .build();
+  const swaggerConfig = new DocumentBuilder();
+  swaggerConfig.setTitle("HLA");
+  swaggerConfig.setDescription("Documentación");
+  swaggerConfig.setVersion("1.0");
+  
+  if (env != "dev") {
+    swaggerConfig.addServer("/backend");
+  }
 
-  const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig);
+  const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig.build());
 
   SwaggerModule.setup("api", app, documentFactory, {
     customSiteTitle: "HLA Api rest"
   });
 
-  await app.listen(port!, host!, () => {
+  await app.listen(port, host, () => {
     logger.log(`Server is running on http://localhost:${port}`);
     logger.log(`Swagger is rungging on http://localhost:${port}/api`);
   });

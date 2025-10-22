@@ -9,8 +9,9 @@
     "build": "nest build",
     "start": "nest start --env-file .env",
     "dev": "nest start --env-file .env --watch",
-    "debug": "nest start --env-file .env --debug --watch",
-    "prod": "node dist/main --env-file .env"
+    "deploy": "docker compose up -d",
+    "deploy:nginx": "docker compose up -d nginx",
+    "reg:certbot": "docker compose run --rm certbot certonly --webroot --webroot-path=/var/www/certbot -d mi.dominio.com --email=mi-eamil@email.com --agree-tos --no-eff-email --non-interactive"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.911.0",

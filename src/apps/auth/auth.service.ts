@@ -1,6 +1,6 @@
 import {BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable,
   InternalServerErrorException, NotFoundException, UnauthorizedException } from "@nestjs/common";
-import { COOKIE_LOGIN, COOKIE_LOGOUT } from "@app/usuarios/usuarios.constants";
+  import { COOKIE_LOGIN, COOKIE_LOGOUT, COOKIE_SESSION } from "@config/constants";
 import { UsrUsuariosEntity } from "@app/usuarios/entity/usr_usuarios.entity";
 import { UserContext, UserState } from "@app/usuarios/usuarios.enum";
 import { UsuariosService } from "@app/usuarios/usuarios.service";
@@ -8,6 +8,7 @@ import { EmailsService } from "@shared/emails/emails.service";
 import { AuthRecovery } from "./dto/auth-recovery.dto";
 import { AuthUpdateDto } from "./dto/auth-update.dto";
 import { AuthDto } from "./dto/auth-usuario.dto";
+import { ConfigService } from "@nestjs/config";
 import { Request, Response } from "express";
 import { JwtService } from "@nestjs/jwt";
 import randomNumber from "random-number";
@@ -20,11 +21,14 @@ export class AuthService {
     private readonly dts: DataSource,
     private readonly jwt: JwtService,
     private readonly usuarioService: UsuariosService,
-    private readonly emailService: EmailsService
+    private readonly emailService: EmailsService,
+    private readonly confg: ConfigService
   ) { }
 
   async login(auth: AuthDto, res: Response, session: Record<string, any>) {
     const filter = `$.username eq ${auth.username}`;
+    const env = this.confg.get<string>("server.env");
+
     const select = [
       "$.id", "$.password", "$.habilitado", "$.username", "$.estado_id",
       "$.actualiza_password", "$.contexto", "$.is_admin", "$.intentos_login",
@@ -114,14 +118,13 @@ export class AuthService {
 
     const token = this.jwt.sign({ sub: usuarioEnt.id });
 
-    /** Cookie para el login */
-    res.cookie(COOKIE_LOGOUT, "", { maxAge: 0 });
+    res.clearCookie(COOKIE_LOGOUT);
 
     /** Cookie para la autenticación */
     res.cookie(COOKIE_LOGIN, token, {
       httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      secure: env == "pro",
+      sameSite: "none",
       path: "/"
     });
 
@@ -152,8 +155,8 @@ export class AuthService {
 
   async logout(res: Response, req: Request) {
     req.session.destroy((err) => { });
-    res.clearCookie("vendetta");
-    res.clearCookie("eccentric");
+    res.clearCookie(COOKIE_LOGIN);
+    res.clearCookie(COOKIE_SESSION);
 
     return { message: "LOGOUT_SUCCESSFULL" }
   }
