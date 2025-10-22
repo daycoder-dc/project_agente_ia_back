@@ -11,6 +11,7 @@ import cookieParser from 'cookie-parser';
 import session from 'express-session';
 import { createClient } from 'redis';
 import helmet from 'helmet';
+import { COOKIE_SESSION } from '@config/constants';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -21,16 +22,20 @@ async function bootstrap() {
   });
 
   const configService = app.get(ConfigService);
-  const host = configService.get<string>("server.host");
-  const port = configService.get<number>("server.port");
+  const host = configService.get<any>("server.host");
+  const port = configService.get<any>("server.port");
   const env = configService.get<string>("server.env");
   const cors_origin = configService.get<string>("cors.origin");
   const cookie_secret = configService.get<string>("cookie.secret");
-  const session_secret = configService.get<string>("session.secret");
+  const session_secret = configService.get<any>("session.secret");
   const rd_host = configService.get<string>("database.rd.host");
   const rd_port = configService.get<number>("database.rd.port");
   const rd_pass = configService.get<string>("database.rd.pass");
   const logger = app.get(Logger);
+
+  if (env == "pro") {
+    app.set("trust proxy", 1);
+  }
 
   app.useLogger(logger);
   app.useGlobalInterceptors(new LoggerErrorInterceptor());
@@ -76,13 +81,12 @@ async function bootstrap() {
   await redisClient.connect();
 
   app.use(session({
-    store: new RedisStore({
-      client: redisClient,
-    }),
-    secret: session_secret!,
-    name: "eccentric",
+    store: new RedisStore({ client: redisClient }),
+    secret: session_secret,
+    name: COOKIE_SESSION,
     resave: false,
     saveUninitialized: false,
+    proxy: env == "pro",
     cookie: {
       httpOnly: true,
       secure: env == "pro",
@@ -105,7 +109,7 @@ async function bootstrap() {
     customSiteTitle: "HLA Api rest"
   });
 
-  await app.listen(port!, host!, () => {
+  await app.listen(port, host, () => {
     logger.log(`Server is running on http://localhost:${port}`);
     logger.log(`Swagger is rungging on http://localhost:${port}/api`);
   });

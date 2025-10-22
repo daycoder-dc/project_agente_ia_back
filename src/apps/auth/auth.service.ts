@@ -1,6 +1,6 @@
 import {BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable,
   InternalServerErrorException, NotFoundException, UnauthorizedException } from "@nestjs/common";
-import { COOKIE_LOGIN, COOKIE_LOGOUT } from "@app/usuarios/usuarios.constants";
+  import { COOKIE_LOGIN, COOKIE_LOGOUT, COOKIE_SESSION } from "@config/constants";
 import { UsrUsuariosEntity } from "@app/usuarios/entity/usr_usuarios.entity";
 import { UserContext, UserState } from "@app/usuarios/usuarios.enum";
 import { UsuariosService } from "@app/usuarios/usuarios.service";
@@ -118,18 +118,13 @@ export class AuthService {
 
     const token = this.jwt.sign({ sub: usuarioEnt.id });
 
-    /** Cookie para el login */
-    res.cookie(COOKIE_LOGOUT, "", {
-      httpOnly: true,
-      secure: env == "pro",
-      path: "/",
-      maxAge: 0
-    });
+    res.clearCookie(COOKIE_LOGOUT);
 
     /** Cookie para la autenticación */
     res.cookie(COOKIE_LOGIN, token, {
       httpOnly: true,
       secure: env == "pro",
+      sameSite: "none",
       path: "/"
     });
 
@@ -160,8 +155,8 @@ export class AuthService {
 
   async logout(res: Response, req: Request) {
     req.session.destroy((err) => { });
-    res.clearCookie("vendetta");
-    res.clearCookie("eccentric");
+    res.clearCookie(COOKIE_LOGIN);
+    res.clearCookie(COOKIE_SESSION);
 
     return { message: "LOGOUT_SUCCESSFULL" }
   }

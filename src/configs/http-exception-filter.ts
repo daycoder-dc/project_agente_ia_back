@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from "@nestjs/common";
 import { Response, Request } from "express";
+import { COOKIE_LOGOUT } from "./constants";
 
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -9,7 +10,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     if (exception.getStatus() == HttpStatus.UNAUTHORIZED) {
-      response.cookie("rubbing", "true", {
+      response.cookie(COOKIE_LOGOUT, "true", {
         httpOnly: true,
         secure: process.env.SERVER_ENV == "pro",
         sameSite: "none",
