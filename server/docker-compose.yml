@@ -11,9 +11,9 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
 
-  cerbot:
+  certbot:
     image: certbot/certbot
-    container_name: certbot_ssl
+    container_name: server_ssl
     restart: always
     volumes:
       - ./cerbot/conf:/etc/letsendcrypt
