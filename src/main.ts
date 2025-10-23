@@ -90,7 +90,7 @@ async function bootstrap() {
     cookie: {
       httpOnly: true,
       secure: env != "dev",
-      sameSite: "none",
+      sameSite: env != "dev" ? "none" : "lax",
       path: "/"
     }
   }));

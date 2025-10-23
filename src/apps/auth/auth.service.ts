@@ -123,8 +123,8 @@ export class AuthService {
     /** Cookie para la autenticación */
     res.cookie(COOKIE_LOGIN, token, {
       httpOnly: true,
-      secure: env == "pro",
-      sameSite: "none",
+      secure: env != "dev",
+      sameSite: env != "dev" ? "none" : "lax",
       path: "/"
     });
 
