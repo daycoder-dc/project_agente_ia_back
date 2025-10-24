@@ -57,12 +57,12 @@ insert into hla_adm.pry_proyectos (id, nombre) values
 (2, 'Aire');
 
 -- Datos de los pqr
-insert into hla_adm.pqr_estado ("id", "descripcion") values
-(1, 'Pendiente pdf. PQR'),
-(2, 'Pendiente Procesar'),
-(3, 'Procesado - Clasificado'),
-(4, 'Pendiente Pruebas'),
-(5, 'Casos especiales'),
-(6, 'Escalado - Ipo'),
-(7, 'Pendiente informacion'),
-(8, 'Carta Proyectada');
+insert into hla_adm.pqr_estado ("id", "descripcion", "color") values
+(1, 'Pendiente pdf. PQR', 'secondary'),
+(2, 'Pendiente Procesar', 'secondary'),
+(3, 'Procesado - Clasificado', 'warn'),
+(4, 'Pendiente Pruebas', 'info'),
+(5, 'Casos especiales', 'info'),
+(6, 'Escalado - Ipo', 'info'),
+(7, 'Pendiente informacion', 'info'),
+(8, 'Carta Proyectada', 'success');

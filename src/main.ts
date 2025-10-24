@@ -14,6 +14,8 @@ import { createClient } from 'redis';
 import helmet from 'helmet';
 
 async function bootstrap() {
+  console.clear();
+  
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     autoFlushLogs: true,
     abortOnError: false,
