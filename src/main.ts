@@ -47,7 +47,7 @@ async function bootstrap() {
   app.disable("x-powered-by");
 
   app.enableCors({
-    origin: cors_origin,
+    origin: cors_origin?.split(','),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
     credentials: true

@@ -1,5 +1,5 @@
-import { BadRequestException, HttpException, HttpStatus,
-  Inject, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
+import { BadRequestException, HttpException, 
+  HttpStatus, Inject, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
 import { AgenteProcessVerbalPqrResponse } from "./params/agente-process-verbal-pqr-response";
 import { AgenteChatPqrQueryResponse } from "./params/agente-chat-pqr-query-response";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
