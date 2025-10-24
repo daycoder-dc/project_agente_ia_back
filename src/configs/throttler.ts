@@ -20,7 +20,8 @@ import Redis from "ioredis";
           storage: new ThrottlerStorageRedisService(
             new Redis({
               host: configService.get<any>("database.rd.host"),
-              port: configService.get<any>("database.rd.port")
+              port: configService.get<any>("database.rd.port"),
+              password: configService.get<any>("database.rd.pass")
             })
           )
         }
