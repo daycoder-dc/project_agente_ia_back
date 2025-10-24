@@ -7,6 +7,7 @@ import { Module } from "@nestjs/common";
     LoggerModule.forRoot({
       pinoHttp: {
         name: "HLA",
+        level: process.env.SERVER_ENV != "pro" ? "debug" : "silent",
         transport: {
           target: "pino-pretty",
           options: {
