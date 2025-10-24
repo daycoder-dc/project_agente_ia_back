@@ -8,6 +8,9 @@ export class PqrEstadoEntity {
   @Column({ type: "varchar", length: 100 })
   descripcion: string;
 
+  @Column({ type: "varchar", nullable: true })
+  color: string;
+
   @Column({ type: "boolean", default: false })
   eliminado: boolean;
 

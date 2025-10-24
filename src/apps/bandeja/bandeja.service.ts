@@ -1,22 +1,19 @@
-import {
-  BadRequestException, HttpException, HttpStatus,
-  Inject, Injectable, InternalServerErrorException
-} from "@nestjs/common";
+import { BadRequestException, HttpException, 
+  HttpStatus, Inject, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
+import { AgenteProcessVerbalPqrResponse } from "./params/agente-process-verbal-pqr-response";
+import { AgenteChatPqrQueryResponse } from "./params/agente-chat-pqr-query-response";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { ProcessVerbalPqrResponse } from "./params/process-verbal-pqr-response";
 import { AgenteProcessPqrResponse } from "./params/agente-process-pqr-response";
 import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
 import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
 import { DYNAMO_CLIENT } from "@shared/aws-dynamo/aws-dynamo.module";
+import { AgenteChatResponse } from "./params/agente-chat-response";
 import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
-import { AgenteDPResponse } from "./params/agente-dp-response";
-import { IChatPqrResponse } from "./params/chat-pqr-response";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
 import { PqrUnificadaEntity } from "./entity/pqr_unificada";
 import { ISessionUsuario } from "@app/auth/auth.service";
 import { S3_CLIENT } from "@shared/aws-s3/aws-s3.module";
-import { IChatResponse } from "./params/chat-response";
 import { PqrEstadoEntity } from "./entity/pqr-estado";
 import { ExcelService } from "@service/excel-service";
 import { PqrChatEntity } from "./entity/pqr-chat";
@@ -28,7 +25,6 @@ import { DataSource } from "typeorm";
 import { AxiosError } from "axios";
 import { Response } from "express";
 import FormData from "form-data";
-import { AgenteChatPqrQueryResponse } from "./params/agente-chat-pqr-query-response";
 
 @Injectable()
 export class BandejaService {
@@ -42,20 +38,31 @@ export class BandejaService {
     @Inject(DYNAMO_CLIENT) private readonly dnm: DynamoDBDocumentClient
   ) { }
 
+  private readonly logger = new Logger(BandejaService.name);
+
+  private get api_agente_ia() {
+    const base = this.config.get<string>("agente.endpoint");
+
+    return {
+      verbales: `${base}/chat/verbal-pqr/`,
+      escrita_y_oficina_virtual: `${base}/process-pqr-pdf`,
+      chat: {
+        texto_archivo: `${base}/chat/`,
+        query: `${base}/chat/pqr-query/`
+      }
+    }
+  }
+
   async findAll(): Promise<BandejaDto[]> {
-    console.clear();
-    console.log("⌛ Consultando bandeja de entrada ...");
+    this.logger.debug("(Waiting) Consultando bandeja de entrada ...");
 
     const pqrUnificadaRepo = this.dts.getRepository(PqrUnificadaEntity);
     const data = await pqrUnificadaRepo.createQueryBuilder("puni")
       .leftJoinAndSelect("puni.caso", "caso", "caso.eliminado = false")
       .leftJoinAndSelect("caso.estado", "estado")
-      // .where("puni.oficina_virtual = false and puni.verbales = false")
-      // .where("puni.oficina_virtual = true")
-      // .andWhere("puni.verbales = true")
       .getMany();
 
-    console.log("✅ Datos de la bandeja de entrada obtenidos");
+    this.logger.debug("(OK) Datos de la bandeja de entrada obtenidos");
 
     return data.map(item => ({
       id: item.id,
@@ -73,20 +80,18 @@ export class BandejaService {
       oficina_virtual: item.oficina_virtual,
       estado_agente: item.verbales == true || item.oficina_virtual == true ?
         item.caso?.estado?.descripcion || "Pendiente Procesar" :
-        item.caso?.estado?.descripcion || "Pendiente pdf. PQR"
+        item.caso?.estado?.descripcion || "Pendiente pdf. PQR",
+      estado_agente_color: item.caso?.estado?.color || "secondary"
     }));
   }
 
   async fineOne(session: ISessionUsuario, id: number): Promise<BandejaPqrInfoDto> {
     try {
-      const agente_endpoint = this.config.get<string>("agente.endpoint");
-      const api_process_verbales_pqr = `${agente_endpoint}/chat/verbal-pqr/`;
-      const api_process_pqr_pdf = `${agente_endpoint}/process-pqr-pdf`;
       const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
       const pqrOrigenEntity = this.dts.getRepository(PqrUnificadaEntity);
+      const pqrChecklistEntity = this.dts.getRepository(PqrChecklistEntity);
 
-      console.clear();
-      console.log("⌛ Consultando estados ...");
+      this.logger.debug("(Waiting) Consultando estados ...");
 
       const pqr_caso = await pqrCasoEntity.createQueryBuilder("pqr")
         .leftJoinAndSelect("pqr.estado", "estado")
@@ -103,12 +108,13 @@ export class BandejaService {
 
       const pqrEStado = await this.get_pqr_estado();
 
-      console.log("✅ Estados obtendiso");
-      console.log("⌛ Consultando pqr ...");
+      this.logger.debug("(OK) Estados obtenidos");
+      this.logger.debug("(Wating) Consultando pqr ...");
 
       if (pqr_caso == null) {
-        console.log("❌ Pqr no encontrada");
-        console.log("⌛ Consultando pqr origen ...");
+
+        this.logger.debug("(Fail) Pqr no encontrada");
+        this.logger.debug("(Waiting) Consultando pqr origen ...");
 
         const pqrOrigen = await pqrOrigenEntity.createQueryBuilder("puni")
           .leftJoinAndSelect("puni.registros_ov", "registros_ov", "registros_ov.tipo_contenido = 'pdf'")
@@ -119,8 +125,8 @@ export class BandejaService {
           throw new BadRequestException("No se pudo cargar la información de la pqr.");
         }
 
-        console.log("✅ Origen del pqr obtenido");
-        console.log("⌛ Registrando información del Pqr ...");
+        this.logger.debug("(OK) Origen del pqr obtenido");
+        this.logger.debug("(Waiting) Registrando información del Pqr ...");
 
         await this.dts.transaction(async (manager) => {
           const is_ov = pqrOrigen.oficina_virtual == true;
@@ -137,7 +143,7 @@ export class BandejaService {
               pqrEStado['Pendiente pdf. PQR']
           });
 
-          console.log("⌛ Registrando el historico de estado de la pqr ...");
+          this.logger.debug("(Wating) Registrando el historico de estado de la pqr ...");
 
           switch (caso.estado_id) {
             case pqrEStado["Pendiente pdf. PQR"]:
@@ -151,7 +157,7 @@ export class BandejaService {
           await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEStado['Procesado - Clasificado'] });
           await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEStado['Carta Proyectada'] });
 
-          console.log("⌛ Registrando checklist ...");
+          this.logger.debug("(Waiting) Registrando checklist ...");
 
           const items = [
             "Nombre del reclamante", "NIC", "Correo electrónico", "Dirección fisíca",
@@ -163,20 +169,20 @@ export class BandejaService {
           }
         });
 
-        console.log("✅ Pqr registrado");
-        console.log("✅ Historico de estados registrado");
-        console.log("✅ Checklist registrado");
-        console.log("⌛ Consultando nuevamente el pqr registrado ...");
+        this.logger.debug("(OK) Pqr registrado");
+        this.logger.debug("(OK) Historico de estados registrado");
+        this.logger.debug("(OK) Checklist registrado");
 
         return this.fineOne(session, id);
       }
 
-      console.log("✅ Información del pqr obtenido");
+      this.logger.debug("(OK) Informacion del pqr obtenido");
 
       /** Cargue temporal de la carta proyectada */
       if (pqr_caso.estado_id == pqrEStado["Procesado - Clasificado"]) {
         if (pqr_caso.origen.registro_carta?.clave_s3 != null) {
-          console.log("⌛ Actualizando estado con carta proyectada ...");
+
+          this.logger.debug("(Waiting) Actualizando estado con carta proyectada ...");
 
           await this.dts.transaction(async (manager) => {
             await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
@@ -184,14 +190,14 @@ export class BandejaService {
               carta_url: pqr_caso.origen.registro_carta?.clave_s3 || null
             });
 
-            console.log("⌛ Actualizando historico de estado ...");
+            this.logger.debug("(Waiting) Actualizando historico de estado ...");
 
             await manager.update(PqrHistorialEntity, { caso_id: pqr_caso.id, estado_id: pqrEStado["Carta Proyectada"] }, { marcado: true });
 
-            console.log("✅ Historico actualizado");
+            this.logger.debug("(OK) Historico actualizado");
           });
 
-          console.log("✅ Pqr - con carta proyectada");
+          this.logger.debug("(OK) Pqr - con carta proyectada");
 
           return this.fineOne(session, id);
         }
@@ -201,62 +207,93 @@ export class BandejaService {
       if (pqr_caso.processed == false) {
         if (pqr_caso.origen.verbales == true) {
           if (pqr_caso.origen.rad_open) {
-            console.log("✅ Caso - Verbales");
-            console.log("⌛ Agente IA - Consultando verbales ...");
+
+            this.logger.debug("(OK) Caso - Verbales");
+            this.logger.debug("(Waiting) Agente IA - Consultando verbales ...");
 
             const formData = {
               "rad_open": pqr_caso.origen.rad_open,
               "session_id": ""
             }
 
-            const obs = this.http.post<ProcessVerbalPqrResponse>(api_process_verbales_pqr, formData, {
+            const obs = this.http.post<AgenteProcessVerbalPqrResponse>(this.api_agente_ia.verbales, formData, {
               timeout: 5 * 60 * 1000,
               maxRedirects: 5
             });
 
             obs.subscribe({
-              next: async (res) => {
-                console.log("✅ Agente IA - consulta obtenida");
-                console.log("⌛ Cargando datos del modelo ...");
-
+              next: async (res) => {    
                 if (res.data.processing_data) {
-                  console.log("✅ Agente IA - PQR encontrado");
-                  console.log("⌛ Actualizando PQR ...");
+            
+                  this.logger.debug("(OK) Agente IA - PQR encontrado");
+                  this.logger.debug("(Waiting) Actualizando PQR ...");
 
                   const clasificacion = [
-                    `1. ${res.data.processing_data.classification_result?.claim_category}\n`,
-                    `2. ${res.data.processing_data.classification_result?.claim_subcategory}\n`
+                    `1. ${res.data.processing_data?.classification_result?.claim_category}\n`,
+                    `2. ${res.data.processing_data?.classification_result?.claim_subcategory}\n`
                   ].join("");
 
                   await this.dts.transaction(async (manager) => {
                     await manager.update(PqrCasoEntity, { id: pqr_caso?.id }, {
-                      agente_lectura: res.data.processing_data.claim_summary || null,
-                      agente_decision: res.data.processing_data.decision_justification || null,
+                      agente_lectura: res.data.processing_data?.claim_summary || null,
+                      agente_pclaves: null,
+                      agente_decision: res.data.processing_data?.decision_justification || null,
                       agente_clasificacion: clasificacion,
-                      cliente_nombre: res.data.processing_data.customer_name || null,
-                      cliente_nic: res.data.processing_data.nic?.toString() || null,
-                      cliente_direccion: res.data.processing_data.address || null,
-                      cliente_correo: res.data.processing_data.contact_email || null,
+                      cliente_nombre: res.data.processing_data?.extraction_data?.nombre_usuario || null,
+                      cliente_nic: res.data.processing_data?.extraction_data?.nic?.toString() || null,
+                      cliente_direccion: res.data.processing_data?.extraction_data?.direccion || null,
+                      cliente_correo: res.data.processing_data?.extraction_data?.email || null,
                       processed: true,
                       estado_id: pqrEStado['Procesado - Clasificado']
                     });
 
-                    console.log("✅ Caso actualizado");
-                    console.log("⌛ Actualizando el historico de estado de la pqr ...");
+                    this.logger.debug("(OK) Caso actualizado");
+                    this.logger.debug("(Waiting) Registrando respuesta del modelo IA ...");
+
+                    /** Inserta el mensaje del modelo IA */
+                    const date = new Date();
+
+                    await manager.save(PqrChatEntity, {
+                      rol: "model",
+                      nombre: "Agente",
+                      caso_id: pqr_caso.id,
+                      fecha: date.toISOString(),
+                      text: res.data?.message
+                    });
+
+                    this.logger.debug("(OK) Respuesta del modelo IA registrada");
+                    this.logger.debug("(Waiting) Actualizando el historico de estado de la pqr ...");
 
                     await manager.update(PqrHistorialEntity, { caso_id: pqr_caso?.id, estado_id: pqrEStado['Procesado - Clasificado'] }, { marcado: true });
 
-                    console.log("✅ Historico actualizado");
+                    this.logger.debug("(OK) Historico actualizado");
+                    this.logger.debug("(Waiting) actualizando historico del checklist ...");
+
+                    /** Actualiza el checklist */
+                    const passed_items = res.data.processing_data.checklist
+                      .filter((item) => /\[PASSED\]$/.test(item))
+                      .map((item) => item.split(":").at(0));
+
+                    const historico_checklist = await pqrChecklistEntity.find({
+                      where: { caso_id: pqr_caso.id }
+                    });
+
+                    for (const item of historico_checklist) {
+                      if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                        await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+                        this.logger.debug(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
+                      }
+                    }
                   });
 
-                  console.log("Todo OK ✅");
+                  this.logger.debug("(OK) Flujo completado");
 
-                  session.chat.session_id = res.data.session_id;
                   this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
 
+                  this.logger.debug("(OK) envento socket [MODEL_PQR_COMPLETED] emitido");
                 }
                 else {
-                  console.log("❌ Agente IA - PQR no encontrada");
+                  this.logger.debug("(Fail) Agente IA - PQR no encontrada");
                 }
               },
               error: (error) => {
@@ -273,7 +310,7 @@ export class BandejaService {
           if (pqr_caso.origen.oficina_virtual == true) {
             if (pqr_caso.pqr_cargada) {
 
-              console.log("⌛ Descargando archivo pqr ...");
+              this.logger.debug("(Waiting) Descargando archivo pqr ...");
 
               const command = new GetObjectCommand({
                 Bucket: this.config.get<string>("s3.bucket")!,
@@ -283,15 +320,16 @@ export class BandejaService {
               const formData = new FormData();
               const { Body } = await this.s3.send(command);
               const archivo = await Body?.transformToByteArray();
-              console.log("✅ Pqr descargado");
+
+              this.logger.debug("(OK) Pqr descargado");
 
               if (archivo) {
                 formData.append("company", "");
                 formData.append("file", Buffer.from(archivo), pqr_caso.pqr_archivo_nombre!);
 
-                console.log("⌛ Agente IA - Consultando OV ...");
+                this.logger.debug("(Waiting) Agente IA - Consultando OV ...");
 
-                const obs = this.http.post<AgenteProcessPqrResponse>(api_process_pqr_pdf, formData, {
+                const obs = this.http.post<AgenteProcessPqrResponse>(this.api_agente_ia.escrita_y_oficina_virtual, formData, {
                   headers: formData.getHeaders(),
                   timeout: 5 * 60 * 1000,
                   maxRedirects: 5,
@@ -299,38 +337,63 @@ export class BandejaService {
 
                 obs.subscribe({
                   next: async (res) => {
-                    console.log("✅ Agente IA - consulta obtenida");
-                    console.log("⌛ Actualizando PQR ...");
+                    if (res.data?.output) {
+                      this.logger.debug("(OK) Agente IA - consulta obtenida");
+                      this.logger.debug("(Waiting) Actualizando PQR ...");
+  
+                      const clasificacion = [
+                        `1. ${res.data.output?.classification_result?.claim_category}\n`,
+                        `2. ${res.data.output?.classification_result?.claim_subcategory}\n`
+                      ].join("");
+  
+                      await this.dts.transaction(async (manager) => {
+                        await manager.update(PqrCasoEntity, { id: pqr_caso?.id }, {
+                          agente_lectura: res.data.output?.claim_summary || null,
+                          agente_pclaves: null,
+                          agente_decision: res.data.output?.decision_justification || null,
+                          agente_clasificacion: clasificacion,
+                          cliente_nombre: res.data.output?.extraction_data?.nombre_usuario || null,
+                          cliente_nic: res.data.output.extraction_data?.nic?.toString() || null,
+                          cliente_direccion: res.data.output?.extraction_data?.direccion || null,
+                          cliente_correo: res.data.output?.extraction_data?.email || null,
+                          processed: true,
+                          estado_id: pqrEStado['Procesado - Clasificado']
+                        });
+  
+                        this.logger.debug("(OK) Caso actualizado");
+                        this.logger.debug("(Waiting) Actualizando el historico de estado de la pqr ...");
+  
+                        await manager.update(PqrHistorialEntity, { caso_id: pqr_caso?.id, estado_id: pqrEStado['Procesado - Clasificado'] }, { marcado: true });
+  
+                        this.logger.debug("(OK) Historico actualizado");
+                        this.logger.debug("(Waiting) actualizando historico del checklist ...");
 
-                    const clasificacion = [
-                      `1. ${res.data.output.classification_result?.claim_category}\n`,
-                      `2. ${res.data.output.classification_result?.claim_subcategory}\n`
-                    ].join("");
+                        /** Actualiza el checklist */
+                        const passed_items = res.data.checklist
+                          .filter((item) => /\[PASSED\]$/.test(item))
+                          .map((item) => item.split(":").at(0));
 
-                    await this.dts.transaction(async (manager) => {
-                      await manager.update(PqrCasoEntity, { id: pqr_caso?.id }, {
-                        agente_lectura: res.data.output.claim_summary || null,
-                        agente_pclaves: res.data.output.classification_result.metadata.keywords_found?.join(',') || null,
-                        agente_decision: res.data.output.decision_justification || null,
-                        agente_clasificacion: clasificacion,
-                        cliente_nombre: res.data.output.customer_name || null,
-                        cliente_nic: res.data.output.nic?.toString() || null,
-                        cliente_direccion: null,
-                        cliente_correo: res.data.output.contact_email || null,
-                        processed: true,
-                        estado_id: pqrEStado['Procesado - Clasificado']
+                        const historico_checklist = await pqrChecklistEntity.find({
+                          where: { caso_id: pqr_caso.id }
+                        });
+
+                        for (const item of historico_checklist) {
+                          if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                            await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+                            this.logger.debug(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
+                          }
+                        }
                       });
-
-                      console.log("✅ Caso actualizado");
-                      console.log("⌛ Actualizando el historico de estado de la pqr ...");
-
-                      await manager.update(PqrHistorialEntity, { caso_id: pqr_caso?.id, estado_id: pqrEStado['Procesado - Clasificado'] }, { marcado: true });
-
-                      console.log("✅ Historico actualizado");
-                    });
-
-                    console.log("Todo OK ✅");
-                    this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+  
+                      this.logger.debug("(OK) Flujo completado");
+  
+                      this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+  
+                      this.logger.debug("(OK) envento socket [MODEL_PQR_COMPLETED] emitido");
+                    }
+                    else {
+                      this.logger.debug("(Fail) Agente IA - no respondío");
+                    }
                   }
                 });
               }
@@ -394,14 +457,10 @@ export class BandejaService {
   async chat(session: ISessionUsuario, dto: string, file?: Express.Multer.File,) {
     try {
       const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
-      const api = this.config.get<string>("agente.endpoint");
-      const chat_text_endpoint = `${api}/chat/text/`;
-      const chat_pqr_query = `${api}/chat/pqr-query/`;
-      const chat_endpoint = `${api}/chat/`;
       const requestData = JSON.parse(dto);
       const proyecto = session.proyecto.nombre;
 
-      console.log("⌛ Consultando pqr ...");
+      this.logger.debug("(Waiting) Consultando pqr ...");
 
       const pqrCaso = await pqrCasoEntity.findOne({
         relations: { origen: true },
@@ -412,7 +471,7 @@ export class BandejaService {
         throw new BadRequestException("No se encontró caso relacionado.");
       }
 
-      console.log("Pqr encontrada ✅");
+      this.logger.debug("(OK) Pqr encontrada");
 
       /** Inserta el mensaje del user */
       const dataUser: Record<string, any> = {
@@ -427,7 +486,8 @@ export class BandejaService {
       }
 
       if (file) {
-        console.log("⌛ Subiendo archivo del USER al bucket ...");
+
+        this.logger.debug("(Waiting) Subiendo archivo del USER al bucket ...");
 
         /** Carga el archivo al bucket */
         const carpeta_pqr: Record<string, string> = {
@@ -449,23 +509,24 @@ export class BandejaService {
 
         await this.s3.send(command);
 
-        console.log("Archivo del USER sibido al bucket ✅");
+        this.logger.debug("(OK) Archivo del USER sibido al bucket");
 
         dataUser.archivo_nombre = file.originalname;
         dataUser.archivo_url = file_path;
         dataUser.archivo_type = file.mimetype;
       }
 
-      console.log("⌛ Registrando mensaje del USER ...");
+      this.logger.debug("(Waiting) Registrando mensaje del USER ...");
 
       await this.dts.transaction(async (manager) => {
         await manager.save(PqrChatEntity, dataUser);
       });
 
-      console.log("Mensaje del USER registrado ✅");
+      this.logger.debug("(OK) Mensaje del USER registrado");
 
       if (file) {
-        console.log("⌛ Consultando al modelo IA - Archivo ...");
+
+        this.logger.debug("(Waiting) Consultando al modelo IA - Archivo ...");
 
         const formData = new FormData();
         formData.append("message", requestData.message);
@@ -473,34 +534,30 @@ export class BandejaService {
         formData.append("file", file.buffer, file.originalname);
 
         const response = await firstValueFrom(
-          this.http.post(chat_endpoint, formData, {
+          this.http.post<AgenteChatResponse>(this.api_agente_ia.chat.texto_archivo, formData, {
             headers: formData.getHeaders()
           })
         );
 
-        console.log("Modelo IA respondio exitosamente ✅");
-
-        if (session.chat.session_id == "") {
-          session.chat.session_id = response.data.session_id;
-        }
-
-        console.log("⌛ Registrando la respuesta del modelo IA ...");
+        this.logger.debug("(OK) Modelo IA respondio exitosamente");
+        this.logger.debug("(Waiting) Registrando la respuesta del modelo IA ...");
 
         /** Inserta el mensaje del modelo IA */
         const date = new Date();
+
         const dataModel = {
           rol: "model",
           nombre: "Agente",
           caso_id: requestData.id,
           fecha: date.toISOString(),
-          text: chat_response(response)
+          text: response.data.response
         }
 
         await this.dts.transaction(async (manager) => {
           await manager.save(PqrChatEntity, dataModel);
         });
 
-        console.log("Respuesta del modelo IA registrada ✅");
+        this.logger.debug("(OK) Respuesta del modelo IA registrada");
 
         return {
           message: dataModel.text,
@@ -508,76 +565,22 @@ export class BandejaService {
         };
       }
 
-      if (pqrCaso.origen.verbales == true || pqrCaso.origen.oficina_virtual == true) {
-        console.log("✅ Modo verbales o OV");
-        console.log("⌛ Consultando al modelo IA ...");
-
-        const request_data = {
-          "session_id": session.chat?.session_id ?? "",
-          "rad_open": pqrCaso.origen.rad_open,
-          "query": requestData.message
-        };
-
-        console.log("Request chat info:", request_data);
-
-        const response = await firstValueFrom(
-          this.http.post<AgenteChatPqrQueryResponse>(chat_pqr_query, request_data)
-        );
-
-        console.log("✅ Modelo IA responde exitosamente");
-
-        if (session.chat.session_id == "") {
-          session.chat.session_id = response.data.session_id;
-        }
-
-        console.log(response.data);
-
-        /** Inserta el mensaje del modelo IA */
-        const date = new Date();
-        const dataModel = {
-          rol: "model",
-          nombre: "Agente",
-          caso_id: requestData.id,
-          fecha: date.toISOString(),
-          text: response.data?.response
-        }
-
-        console.log("⌛ Registrando respuesta del modelo IA ...");
-
-        await this.dts.transaction(async (manager) => {
-          await manager.save(PqrChatEntity, dataModel);
-        });
-
-        console.log("Respuesta del modelo IA registrada ✅");
-
-        return {
-          message: dataModel.text,
-          timestamp: dataModel.fecha
-        }
-      }
-
-      console.log("⌛ Consultando al modelo IA ...");
-
-      const request_data = {
-        "message": requestData.message,
-        "session_id": session.chat.session_id,
-        "conversation_history": []
-      };
+      this.logger.debug("(Waiting) Consultando al modelo IA ...");
 
       const response = await firstValueFrom(
-        this.http.post(chat_text_endpoint, request_data)
+          this.http.post<AgenteChatPqrQueryResponse>(this.api_agente_ia.chat.query, {
+          "session_id": "string",
+          "rad_open": pqrCaso.origen.rad_open,
+          "query": requestData.message
+        })
       );
 
-      console.log("✅ Modelo IA responde exitosamente");
-
-      if (session.chat.session_id == "") {
-        session.chat.session_id = response.data.session_id;
-      }
-
-      console.log("⌛ Registrando respuesta del modelo IA ...");
+      this.logger.debug("(OK) Modelo IA responde exitosamente");
+      this.logger.debug("(Waiting) Registrando respuesta del modelo IA ...");
 
       /** Inserta el mensaje del modelo IA */
       const date = new Date();
+
       const dataModel = {
         rol: "model",
         nombre: "Agente",
@@ -590,7 +593,7 @@ export class BandejaService {
         await manager.save(PqrChatEntity, dataModel);
       });
 
-      console.log("Respuesta del modelo IA registrada ✅");
+      this.logger.debug("(OK) Respuesta del modelo IA registrada");
 
       return {
         message: dataModel.text,
@@ -661,14 +664,14 @@ export class BandejaService {
 
   async pqr_upload(session: ISessionUsuario, dto: string, file: Express.Multer.File) {
     try {
-      const agente_api = `${this.config.get<string>("agente.endpoint")}/chat/`;
       const pqrCasoEntity = this.dts.getRepository(PqrCasoEntity);
       const historialEntity = this.dts.getRepository(PqrHistorialEntity);
+      const pqrChecklistEntity = this.dts.getRepository(PqrChecklistEntity);
       const form = new FormData();
       const data = JSON.parse(dto);
       const proyecto = session.proyecto.nombre;
 
-      console.log("⌛ Consultando caso PQR ...");
+      this.logger.debug("(Waiting) consultando el caso pqr ...");
 
       const pqrCaso = await pqrCasoEntity.findOne({
         relations: { origen: true },
@@ -679,19 +682,17 @@ export class BandejaService {
         throw new InternalServerErrorException("No se encontró relación pqr");
       }
 
-      console.log("Pqr encontrado ✅");
-      console.log("⌛ Obteniendo estados ...");
+      this.logger.debug("(OK) caso pqr encontrado");
+      this.logger.debug("(Waiting) consultando pqr estados ...");
 
       const pqrEStado = await this.get_pqr_estado();
 
-      console.log("Estados obtenidos ✅");
+      this.logger.debug("(OK) estados pqr obtenidos");
 
       const carpeta_pqr: Record<string, string> = {
         'Aire': `Central_De_Escritos/Air-e/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/documentos_principales`,
         'Afinia': `Central_De_Escritos/Afinia/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/documentos_principales`
       };
-
-      console.log("⌛ Cargando archivo PQR a S3 ...");
 
       form.append("message", "");
       form.append("session_id", session.chat.session_id);
@@ -701,16 +702,7 @@ export class BandejaService {
       const file_id = `${pqrCaso.origen.rad_open}_${this.timeStamp()}`
       const file_path = `${carpeta_pqr[proyecto]}/${file_id}${file_ext}`;
 
-      const agente_response: Partial<IChatPqrResponse> = {
-        estado_id: pqrEStado["Pendiente Procesar"],
-        pqr: {
-          cargada: true,
-          path: file_path,
-          resaltar: []
-        },
-        historial: [],
-        checklist: []
-      };
+      this.logger.debug("(Waiting) cargando archivo al bucket ...");
 
       /** Cargue de archivo a S3 */
       const command = new PutObjectCommand({
@@ -723,8 +715,8 @@ export class BandejaService {
 
       await this.s3.send(command);
 
-      console.log("Archivo PQR cargado ✅");
-      console.log("⌛ Actualizado el caso PQR ...");
+      this.logger.debug("(OK) archivo cargado");
+      this.logger.debug("(Waiting) registrando caso pqr ...");
 
       /** Registra el caso pqr */
       await this.dts.transaction(async (manager) => {
@@ -737,8 +729,8 @@ export class BandejaService {
         });
       });
 
-      console.log("Caso PQR actualizado ✅");
-      console.log("⌛ Actualizadon estados historico ...");
+      this.logger.debug("(OK) caso pqr registrado");
+      this.logger.debug("(Waiting) actualizando historial de estados ...");
 
       /** Actualiza el historico de estados */
       await this.dts.transaction(async (manager) => {
@@ -751,86 +743,80 @@ export class BandejaService {
         );
       });
 
-      console.log("Historico de estado actualizado ✅");
-      console.log("⌛ Consultando nuevo historico de estados ...");
+      this.logger.debug("(OK) historial de estados actulizado");
+      this.logger.debug("(Waiting) consultando al modelo ...");
 
-      const nuevos_estados = await historialEntity.find({
-        relations: { estado: true },
-        where: { caso_id: data.id }
-      });
-
-      console.log("Nuevo historico obtenido ✅");
-      console.log("⌛ Generando nuevo historial ...");
-
-      agente_response.historial = nuevos_estados.map(item => ({
-        id: item.id,
-        estado_id: item.estado.id,
-        estado: item.estado.descripcion,
-        fecha_marcado: item.fecha_marcado,
-        marcado: item.marcado
-      }));
-
-      console.log("Historico generado ✅");
-      console.log("Todo OK ✅");
-
-      const obs = this.http.post<IChatResponse>(agente_api, form, {
+      const obs = this.http.post<AgenteProcessPqrResponse>(this.api_agente_ia.escrita_y_oficina_virtual, form, {
         headers: form.getHeaders(),
         timeout: 5 * 60 * 1000,
         maxRedirects: 5
       });
 
-      console.log("⌛ Consultado al Modelo IA ...");
-
       obs.subscribe({
         next: async (generate) => {
-          console.log("Modelo respodio exitosamente! ✅");
+          if (generate.data?.output) {
+            this.logger.debug("(OK) modelo responde exitosamente");
+            this.logger.debug("(Waiting) actualizando el caso pqr ...");
+  
+            const clasificacion = [
+              `1. ${generate.data?.output?.classification_result?.claim_category}\n`,
+              `2. ${generate.data?.output?.classification_result?.claim_subcategory}\n`
+            ].join("");
+  
+            /** actualiza el caso pqr */
+            await this.dts.transaction(async (manager) => {
+              await manager.update(PqrCasoEntity, { id: data.id }, {
+                agente_lectura: generate.data?.output?.claim_summary || null,
+                agente_pclaves: null,
+                agente_clasificacion: clasificacion,
+                agente_decision: generate.data?.output?.decision_justification || null,
+                cliente_nombre: generate.data?.output?.extraction_data?.nombre_usuario || null,
+                cliente_nic: generate.data?.output?.extraction_data?.nic?.toString() || null,
+                cliente_direccion: generate.data?.output?.extraction_data?.direccion || null,
+                cliente_correo: generate.data?.output?.extraction_data?.email || null,
+                estado_id: pqrEStado['Procesado - Clasificado']
+              });
 
-          /** registra la sesion del modelo */
-          session.chat.session_id = generate.data.session_id;
+              this.logger.debug("(OK) caso pqr actualizado");
+              this.logger.debug("(Waiting) actualizando historico de estados ...");
 
-          console.log("⌛ Actualizado el caso PQR ...");
+              /** Actualiza el historico de estados */
+              const fecha = new Date();
+  
+              await manager.update(PqrHistorialEntity,
+                { caso_id: data.id, estado_id: pqrEStado["Procesado - Clasificado"] },
+                { marcado: true, fecha_marcado: fecha.toISOString() }
+              );
 
-          const clasificacion = [
-            `1. ${generate.data?.processing_data?.classification_result?.claim_category}\n`,
-            `2. ${generate.data?.processing_data?.classification_result?.claim_subcategory}\n`
-          ].join("");
+              this.logger.debug("(OK) Historico actualizado");
+              this.logger.debug("(Waiting) actualizando historico del checklist ...");
 
-          const decision = [
-            `${generate.data?.response}\n`,
-            `- ${generate.data?.processing_data?.decision_result?.decision}\n`
-          ].join("");
+              /** Actualiza el checklist */
+              const passed_items = generate.data.checklist
+                .filter((item) => /\[PASSED\]$/.test(item))
+                .map((item) => item.split(":").at(0));
 
-          /** Registra el caso pqr */
-          await this.dts.transaction(async (manager) => {
-            await manager.update(PqrCasoEntity, { id: data.id }, {
-              agente_lectura: generate.data?.processing_data?.claim_summary || null,
-              agente_pclaves: generate.data?.processing_data?.classification_metadata?.keywords_found?.join(",") || null,
-              agente_clasificacion: clasificacion,
-              agente_decision: decision,
-              cliente_nombre: generate.data?.processing_data?.extraction_data?.nombre_usuario || null,
-              cliente_nic: generate.data?.processing_data?.extraction_data?.nic || null,
-              cliente_direccion: generate.data?.processing_data?.extraction_data?.direccion || null,
-              cliente_correo: generate.data?.processing_data?.extraction_data?.email || null,
-              estado_id: pqrEStado['Procesado - Clasificado']
+              const historico_checklist = await pqrChecklistEntity.find({
+                where: { caso_id: pqrCaso.id }
+              });
+              
+              for (const item of historico_checklist) {
+                if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                  await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+                  this.logger.debug(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
+                }
+              }
             });
-          });
+  
+            this.logger.debug("(OK) flujo completado");
 
-          console.log("Caso PQR actualizado ✅");
-          console.log("⌛ Actualizadon estados historico ...");
-
-          /** Actualiza el historico de estados */
-          await this.dts.transaction(async (manager) => {
-            const fecha = new Date();
-
-            await manager.update(PqrHistorialEntity,
-              { caso_id: data.id, estado_id: pqrEStado["Procesado - Clasificado"] },
-              { marcado: true, fecha_marcado: fecha.toISOString() }
-            );
-          });
-
-          console.log("Historico de estado actualizado ✅");
-          console.log("Todo OK ✅");
-          this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+            this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+  
+            this.logger.debug("(OK) envento socket [MODEL_PQR_COMPLETED] emitido");
+          }
+          else {
+            this.logger.debug("(Fail) Agente IA - no respondío");
+          }
         },
         error: (error) => {
           if (error instanceof AxiosError) {
@@ -841,7 +827,11 @@ export class BandejaService {
         }
       });
 
-      return agente_response;
+      this.logger.debug("(OK) Flujo completado");
+
+      this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+
+      this.logger.debug("(OK) envento socket [MODEL_PQR_COMPLETED] emitido");
     }
     catch (error) {
       throw new InternalServerErrorException(error?.toString(), { cause: error });
@@ -923,24 +913,6 @@ export class BandejaService {
     });
 
     const result = await this.dnm.send(command);
-    return result.Items as AgenteDPResponse[];
+    return result.Items;
   }
-}
-
-const chat_response = (response: any) => {
-  return `
-**Lectura:**  
-${response.data?.processing_data?.claim_summary}
-  
----
-  
-**Clasificación:**  
-1. ${response.data?.processing_data?.classification_result?.claim_category}
-2. ${response.data?.processing_data?.classification_result?.claim_subcategory}
-  
----
-  
-**Decisión:**  
-${response.data?.response}
-- ${response.data?.processing_data?.decision_result?.decision}`
 }

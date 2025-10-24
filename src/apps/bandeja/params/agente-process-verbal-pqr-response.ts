@@ -1,4 +1,4 @@
-export interface ProcessVerbalPqrResponse {
+export interface AgenteProcessVerbalPqrResponse {
   message: string
   rad_open: string
   session_id: string
@@ -15,7 +15,7 @@ export interface ProcessVerbalPqrResponse {
     customer_name: string
     address: string
     contact_phone: string
-    contact_email: any
+    contact_email: string
     claim_radicado_pqr: string
     claim_date: string
     metadata: {
@@ -45,7 +45,7 @@ export interface ProcessVerbalPqrResponse {
       customer_id: any
       address: string
       claim_date: string
-      contact_email: any
+      contact_email: string
       contact_phone: string
       claim_radicado_pqr: string
       claim_category: string
@@ -65,6 +65,7 @@ export interface ProcessVerbalPqrResponse {
       nic: number
       nombre_usuario: string
       direccion: string
+      email: string
       fecha_reclamo: string
       numero_reclamo: string
       consumo_historico: Array<any>
@@ -76,95 +77,21 @@ export interface ProcessVerbalPqrResponse {
       customer_name: string
       address: string
       claim_date: string
+      contact_email: string
       contact_phone: string
       claim_radicado_pqr: string
       claim_category: string
       claim_summary: string
       is_claim_valid: boolean
       is_compliant: boolean
-      consumption_data: {
-        current_consumption: number
-        previous_consumption: number
-        historical_consumption: Array<number>
-        period_labels: Array<string>
-        reading_previous_series: Array<number>
-        reading_current_series: Array<number>
-        consumption_difference: number
-        retrieved_at: string
-        raw: {
-          datosConsumoMedido: Array<{
-            fechaConsumo: string
-            mesConsumo: string
-            lecturaAnterior: number
-            lecturaActual: number
-            consumoActiva: number
-            consumoReactiva: number
-            consumoActivaPico: number
-            consumoFueraPico: number
-            csmoReactivaPico: number
-            csmoReactivaFueraPico: number
-            potContratada: number
-            tipoLectura: string
-          }>
-          codigoRespuesta: string
-          detalleRespuesta: string
-        }
-      }
-      has_mock_data: boolean
+      consumption_data_missing: boolean
       consumption_source: string
-      consumption_query: {
-        endpoint: string
-        nic: string
-        fechaConsulta: string
-        url: string
-      }
-      basic_data: {
-        numeroServicio: number
-        direccion: string
-        estrato: string
-        estadoContrato: string
-        nombreCliente: any
-        potencia: number
-        fechaInicioServicio: string
-        nombreCircuito: string
-        medidores: Array<string>
-        serviciosNoEnergeticos: Array<{
-          servicioTercero: number
-          tipoServicio: string
-        }>
-        datosCorrespondencia: {
-          nombre: string
-          direccion: string
-          departamento: string
-          municipio: string
-          corregimiento: string
-        }
-      }
+      requires_manual_input: boolean
+      missing_data_message: string
+      basic_data_missing: boolean
       basic_data_source: string
-      basic_data_query: {
-        endpoint: string
-        nic: string
-        url: string
-      }
-      debt_data: {
-        deudaVencida: number
-        deudaNoVencida: number
-        totalDeuda: number
-      }
+      debt_data_missing: boolean
       debt_data_source: string
-      tiene_deuda: boolean
-      tiene_deuda_vencida: boolean
-      debt_data_query: {
-        endpoint: string
-        nic: string
-        url: string
-      }
-      consumption_validation: {
-        is_valid: boolean
-        claim_justified: boolean
-        analysis: string
-        details: {}
-      }
     }
     classification_result: {
       document_type: string
@@ -196,6 +123,7 @@ export interface ProcessVerbalPqrResponse {
         api_calls: number
         api_tokens: number
         empresa: string
+        forced_by_keywords: boolean
         claim_category: string
         estado: string
         agent_name: string
@@ -208,6 +136,7 @@ export interface ProcessVerbalPqrResponse {
         confidence_threshold: number
         rds_match_confidence: number
         gemini_calls_saved: number
+        forced_by_keywords: boolean
       }
       strategy_results: Array<{
         document_type: string
@@ -238,6 +167,7 @@ export interface ProcessVerbalPqrResponse {
           api_calls: number
           api_tokens: number
           empresa: string
+          forced_by_keywords: boolean
           claim_category: string
           estado: string
           agent_name: string
@@ -277,6 +207,7 @@ export interface ProcessVerbalPqrResponse {
         api_calls: number
         api_tokens: number
         empresa: string
+        forced_by_keywords: boolean
         claim_category: string
         estado: string
         agent_name: string
@@ -314,6 +245,7 @@ export interface ProcessVerbalPqrResponse {
       api_calls: number
       api_tokens: number
       empresa: string
+      forced_by_keywords: boolean
       claim_category: string
       estado: string
       agent_name: string
@@ -327,26 +259,14 @@ export interface ProcessVerbalPqrResponse {
       confidence: number
       rules_evaluated: number
       execution_time: number
-      contract_citations: Array<{
-        article: string
-        title: string
-        content: string
-        company: string
-        relevance_score: number
-      }>
+      contract_citations: Array<any>
       contract_company: string
       contract_query_terms: Array<string>
       tipologia_normativa_used: boolean
     }
     decision: string
     decision_justification: string
-    contract_citations: Array<{
-      article: string
-      title: string
-      content: string
-      company: string
-      relevance_score: number
-    }>
+    contract_citations: Array<any>
     contract_company: string
     contract_query_terms: Array<string>
     validation_result: {
@@ -383,95 +303,21 @@ export interface ProcessVerbalPqrResponse {
         customer_name: string
         address: string
         claim_date: string
+        contact_email: string
         contact_phone: string
         claim_radicado_pqr: string
         claim_category: string
         claim_summary: string
         is_claim_valid: boolean
         is_compliant: boolean
-        consumption_data: {
-          current_consumption: number
-          previous_consumption: number
-          historical_consumption: Array<number>
-          period_labels: Array<string>
-          reading_previous_series: Array<number>
-          reading_current_series: Array<number>
-          consumption_difference: number
-          retrieved_at: string
-          raw: {
-            datosConsumoMedido: Array<{
-              fechaConsumo: string
-              mesConsumo: string
-              lecturaAnterior: number
-              lecturaActual: number
-              consumoActiva: number
-              consumoReactiva: number
-              consumoActivaPico: number
-              consumoFueraPico: number
-              csmoReactivaPico: number
-              csmoReactivaFueraPico: number
-              potContratada: number
-              tipoLectura: string
-            }>
-            codigoRespuesta: string
-            detalleRespuesta: string
-          }
-        }
-        has_mock_data: boolean
+        consumption_data_missing: boolean
         consumption_source: string
-        consumption_query: {
-          endpoint: string
-          nic: string
-          fechaConsulta: string
-          url: string
-        }
-        basic_data: {
-          numeroServicio: number
-          direccion: string
-          estrato: string
-          estadoContrato: string
-          nombreCliente: any
-          potencia: number
-          fechaInicioServicio: string
-          nombreCircuito: string
-          medidores: Array<string>
-          serviciosNoEnergeticos: Array<{
-            servicioTercero: number
-            tipoServicio: string
-          }>
-          datosCorrespondencia: {
-            nombre: string
-            direccion: string
-            departamento: string
-            municipio: string
-            corregimiento: string
-          }
-        }
+        requires_manual_input: boolean
+        missing_data_message: string
+        basic_data_missing: boolean
         basic_data_source: string
-        basic_data_query: {
-          endpoint: string
-          nic: string
-          url: string
-        }
-        debt_data: {
-          deudaVencida: number
-          deudaNoVencida: number
-          totalDeuda: number
-        }
+        debt_data_missing: boolean
         debt_data_source: string
-        tiene_deuda: boolean
-        tiene_deuda_vencida: boolean
-        debt_data_query: {
-          endpoint: string
-          nic: string
-          url: string
-        }
-        consumption_validation: {
-          is_valid: boolean
-          claim_justified: boolean
-          analysis: string
-          details: {}
-        }
       }
     }
     validation_status: boolean
@@ -499,39 +345,6 @@ export interface ProcessVerbalPqrResponse {
       warnings: number
       errors: number
       execution_time: number
-    }
-    historical_consumption: {
-      current_consumption: number
-      previous_consumption: number
-      historical_consumption: Array<number>
-      period_labels: Array<string>
-      reading_previous_series: Array<number>
-      reading_current_series: Array<number>
-      consumption_difference: number
-      retrieved_at: string
-      raw: {
-        datosConsumoMedido: Array<{
-          fechaConsumo: string
-          mesConsumo: string
-          lecturaAnterior: number
-          lecturaActual: number
-          consumoActiva: number
-          consumoReactiva: number
-          consumoActivaPico: number
-          consumoFueraPico: number
-          csmoReactivaPico: number
-          csmoReactivaFueraPico: number
-          potContratada: number
-          tipoLectura: string
-        }>
-        codigoRespuesta: string
-        detalleRespuesta: string
-      }
-    }
-    debt_info: {
-      deudaVencida: number
-      deudaNoVencida: number
-      totalDeuda: number
     }
     final_output: {
       final_output: any
@@ -561,13 +374,7 @@ export interface ProcessVerbalPqrResponse {
         decision_justification?: string
         is_claim_valid: any
         invalidation_reason: any
-        contract_citations?: Array<{
-          article: string
-          title: string
-          content: string
-          company: string
-          relevance_score: number
-        }>
+        contract_citations?: Array<any>
         validation_status?: boolean
         validation_errors?: Array<any>
         validation_warnings?: Array<any>
@@ -579,11 +386,7 @@ export interface ProcessVerbalPqrResponse {
         keys?: Array<string>
       }
     }>
-    checklist: Array<{
-      item: string
-      details: string
-      status: string
-    }>
+    checklist: Array<string>
   }
   status: string
   processing_time: number

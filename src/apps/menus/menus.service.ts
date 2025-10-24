@@ -183,7 +183,6 @@ export class MenusService {
 
       return menu_array;
     } catch (error) {
-      console.log(error);
       throw new InternalServerErrorException("Ocurrio un error al obtener el menu", {
         cause: error
       })

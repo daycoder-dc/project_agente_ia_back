@@ -14,6 +14,8 @@ import { createClient } from 'redis';
 import helmet from 'helmet';
 
 async function bootstrap() {
+  console.clear();
+  
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     autoFlushLogs: true,
     abortOnError: false,
@@ -45,7 +47,7 @@ async function bootstrap() {
   app.disable("x-powered-by");
 
   app.enableCors({
-    origin: cors_origin,
+    origin: cors_origin?.split(','),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
     credentials: true
@@ -90,7 +92,7 @@ async function bootstrap() {
     cookie: {
       httpOnly: true,
       secure: env != "dev",
-      sameSite: "none",
+      sameSite: env != "dev" ? "none" : "lax",
       path: "/"
     }
   }));
