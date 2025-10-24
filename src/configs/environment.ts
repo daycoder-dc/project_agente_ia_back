@@ -26,8 +26,7 @@ export default () => ({
     },
     rd: {
       host: process.env.RD_HOST,
-      port: parseInt(process.env.RD_PORT!),
-      pass: process.env.RD_PASS
+      port: parseInt(process.env.RD_PORT!)
     }
   },
   jwt: {

@@ -74,8 +74,7 @@ async function bootstrap() {
     socket: {
       host: rd_host,
       port: rd_port,
-    },
-    password: rd_pass
+    }
   });
 
   await redisClient.connect();

@@ -9,13 +9,14 @@ services:
     env_file:
       - .env.prod
     depends_on:
-      - dbcache
+      - redis
 
-  dbcache:
-    container_name: hla-redis-db
+  redis:
+    container_name: hla-redis
     image: redis
     restart: always
-    command: ["redis-server", "--requirepass", "S3gur1d4d?"]
+    expose:
+      - 6379
     networks:
       - hla-net
 
