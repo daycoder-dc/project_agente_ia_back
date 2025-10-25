@@ -1,0 +1,176 @@
+import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
+import { ProcessVerbalesDto } from "./params/process_verbales_dto";
+import { ChatVerbalesDto } from "./params/chat_verbales_dto";
+import { PqrHistorialEntity } from "./entity/pqr-historial";
+import { PqrChecklistEntity } from "./entity/pqr-checklist";
+import { ISessionUsuario } from "@app/auth/auth.service";
+import { Injectable, Logger } from "@nestjs/common";
+import { PqrChatEntity } from "./entity/pqr-chat";
+import { PqrCasoEntity } from "./entity/pqr-caso";
+import { ConfigService } from "@nestjs/config";
+import { HttpService } from "@nestjs/axios";
+import { ChatDto } from "./params/chat_dto";
+import { DataSource } from "typeorm";
+
+@Injectable()
+export class VerbalesService {
+  constructor (
+    private readonly gateway: EventsGatewaySocket,
+    private readonly config: ConfigService,
+    private readonly http: HttpService,
+    private readonly dts: DataSource
+  ) {}
+
+  private readonly logger = new Logger(VerbalesService.name);
+
+  async processing_verbales(session: ISessionUsuario, rad_open: string, caso_id: number, estado: Record<string, number>) {
+    const base = this.config.get<string>("agente.endpoint");
+
+    this.logger.debug("(Init) [Verbales]");
+    this.logger.debug("(Waiting) [Agente IA] - request ...");
+
+    const data = {
+      "rad_open": rad_open,
+      "session_id": ""
+    };
+
+    const obs = this.http.post<ProcessVerbalesDto>(`${base}/process/verbales`, data, {
+      timeout: 5 * 60 * 1000,
+      maxRedirects: 5
+    });
+
+    obs.subscribe({
+      next: async (res) => {    
+        if (res.data?.processing_data) {
+          const current_time = new Date();
+    
+          this.logger.debug("(OK) [Agente IA] - response.");
+          this.logger.debug("(Waiting) [PQR] - updating ...");
+
+          const clasificacion = [
+            `1. ${res.data.processing_data?.classification_result?.claim_category}\n`,
+            `2. ${res.data.processing_data?.classification_result?.claim_subcategory}\n`
+          ].join("");
+
+          await this.dts.transaction(async (manager) => {
+            await manager.update(PqrCasoEntity, { id: caso_id }, {
+              agente_pclaves: null,
+              agente_lectura: res.data.processing_data?.claim_summary || null,
+              agente_clasificacion: clasificacion,
+              agente_decision: res.data.processing_data?.decision_justification || null,
+              agente_session_id: res.data?.session_id || null,
+              cliente_nombre: res.data.processing_data?.customer_name || null,
+              cliente_nic: res.data.processing_data?.nic?.toString() || null,
+              cliente_direccion: res.data.processing_data?.address || null,
+              cliente_correo: res.data.processing_data?.contact_email || null,
+              processed: true,
+              estado_id: estado['Procesado - Clasificado']
+            });
+
+            this.logger.debug("(OK) [PQR] updated");
+            this.logger.debug("(Waiting) [Chat] - insert [Agente IA response] ...");
+
+            await manager.save(PqrChatEntity, {
+              rol: "model",
+              nombre: "Agente",
+              caso_id: caso_id,
+              fecha: current_time.toISOString(),
+              text: res.data?.welcome_message
+            });
+
+            this.logger.debug("(OK) [Chat] - [Agente IA response] inserted");
+            this.logger.debug("(Waiting) [Historial] insert status ...");
+
+            await manager.update(PqrHistorialEntity, { 
+              caso_id: caso_id, 
+              estado_id: estado['Procesado - Clasificado'] 
+            }, { marcado: true, fecha_marcado: current_time.toISOString() });
+
+            this.logger.debug("(OK) [Historial] inserted");
+            this.logger.debug("(Waiting) [Checklist] updating ...");
+
+            const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
+              .map((item) => item.split(":").at(0));
+
+            const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
+              .find({ where: { caso_id: caso_id } });
+
+            for (const item of historico_checklist) {
+              if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+                this.logger.debug(`(OK) [Checklist] - [${item.descripcion}] updated`);
+              }
+            }
+          });
+
+          this.logger.debug("(Finish) [Verbales]");
+
+          this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+        }
+        else {
+          this.logger.debug("(Fail) [Agente IA]");
+        }
+      },
+      error: (error) => {
+        this.gateway.server.emit("MODEL_PQR_ERROR", { id: session.id });
+      }
+    });
+  }
+
+  async chat_verbales(session: ISessionUsuario, chat: ChatDto, modelo_session: string) {
+    const base = this.config.get<string>("agente.endpoint");
+
+    this.logger.debug("(Init) [Chat verbales]");
+    this.logger.debug("(Waiting) [Chat user] - inserting ...");
+
+    await this.dts.transaction(async (manager) => {
+      await manager.save(PqrChatEntity, {
+        rol: "user",
+        nombre: chat.username,
+        caso_id: chat.id,
+        text: chat.message,
+        archivo_nombre: null,
+        archivo_url: null,
+        archivo_type: null,
+        fecha: chat.timestamp
+      });
+
+      this.logger.debug("(OK) [Chat user] - inserted");
+    });
+
+    this.logger.debug("(Waiting) [Modelo IA] - request ...");
+
+    const data = {
+      "session_id": modelo_session,
+      "message": chat.message
+    }
+
+    const obs = this.http.post<ChatVerbalesDto>(`${base}/chat/verbales`, data, {
+      timeout: 5 * 60 * 1000,
+      maxRedirects: 5
+    });
+
+    obs.subscribe({
+      next: async (res) => {
+        this.logger.debug("(OK) [Modelo IA] - response");
+        this.logger.debug("(Waiting) [Chat model] - inserting ...");
+
+        const current_time = new Date();
+
+        await this.dts.transaction(async (manager) => {
+          await manager.save(PqrChatEntity, {
+            rol: "model",
+            nombre: "Agente",
+            caso_id: chat.id,
+            fecha: current_time.toISOString(),
+            text: res.data.response
+          });
+        });
+
+        this.logger.debug("(OK) [Chat model] - inserted");
+
+        this.gateway.server.emit("CHAT_MODELO_COMPLETE", { id: session.id });
+      }
+    });
+  }
+}

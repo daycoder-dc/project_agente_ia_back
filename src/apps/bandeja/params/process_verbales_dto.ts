@@ -1,58 +1,105 @@
-export type AgenteProcessPqrResponse = {
-  output: {
-    pdf_bytes_info: {
-      size: number
-      type: string
-      available: boolean
-    }
-    pdf_path: any
-    company: string
+export interface ProcessVerbalesDto {
+  session_id: string
+  rad_open: string
+  canal: string
+  has_attachment: boolean
+  attachment_type: any
+  processing_data: {
+    nic: number
+    customer_name: string
+    address: string
+    contact_email: any
+    contact_phone: string
+    claim_summary: string
+    claim_radicado_pqr: string
+    company_claim_id: string
+    claim_date: any
+    raw_text: string
     canal: string
-    document_content: string
-    original_filename: string
+    data_source: string
+    ciudad_departamento: string
+    extraction_method: string
+    requires_pdf_processing: boolean
+    company: string
+    detected_company: string
+    claim_category: string
     metadata: {
       input_type: string
       canal: string
-      has_pdf: boolean
-      original_filename: string
-      timestamp: string
+      rad_open: string
+      data_source: string
+      timestamp: number
       detected_company: string
       detection_confidence: number
       claim_category: string
-      extracted_text: string
       nic: number
       customer_name: string
-      claim_date: string
+      claim_date: any
+      extracted_text: string
+      text_confidence: number
+      text_format: string
     }
+    session_id: string
     execution_id: string
-    claim_radicado_pqr: string
-    structured_output_str: string
-    raw_text: string
-    extracted_text: string
-    nic: number
-    customer_name: string
-    customer_id: string
-    address: string
-    contact_email: string
-    contact_phone: string
-    claim_category: string
-    claim_summary: string
-    claim_date: string
+    structured_output: {
+      raw_text: string
+      historical_consumption_from_images: Array<any>
+      nic: number
+      customer_name: string
+      customer_id: any
+      address: string
+      claim_date: any
+      contact_email: any
+      contact_phone: string
+      claim_radicado_pqr: string
+      claim_category: string
+      claim_summary: string
+      company_consecutive_id: any
+      company_claim_id: string
+      is_claim_valid: boolean
+      invalidation_reason: any
+      decision: any
+      decision_justification: any
+      generated_response_text: any
+      is_compliant: boolean
+      compliance_details: any
+    }
     historical_consumption_from_images: Array<any>
-    detected_company: string
-    detection_confidence: number
-    detection_method: string
-    detection_details: string
     extraction_data: {
       nic: number
       nombre_usuario: string
       direccion: string
-      email: string
-      fecha_reclamo: string
       numero_reclamo: string
       consumo_historico: Array<any>
     }
-    pqr_data_str: string
+    pqr_data: {
+      raw_text: string
+      historical_consumption_from_images: Array<any>
+      nic: number
+      customer_name: string
+      address: string
+      contact_phone: string
+      claim_radicado_pqr: string
+      claim_category: string
+      claim_summary: string
+      company_claim_id: string
+      is_claim_valid: boolean
+      is_compliant: boolean
+      consumption_data_missing: boolean
+      consumption_source: string
+      requires_manual_input: boolean
+      missing_data_message: string
+      basic_data_missing: boolean
+      basic_data_source: string
+      debt_data_missing: boolean
+      debt_data_source: string
+      consumption_validation: {
+        is_valid: boolean
+        claim_justified: boolean
+        analysis: string
+        details: {}
+      }
+    }
     classification_result: {
       document_type: string
       confidence: number
@@ -67,26 +114,20 @@ export type AgenteProcessPqrResponse = {
         requires_data: Array<string>
         strategy: string
         match_details: {
-          scores: {
-            concept_similarity: number
-            keyword_match: number
-            exact_match: number
-            name_similarity: number
-            company_match: number
-          }
-          total_score: number
-          normalized_score: number
-          tipologia_id: number
-          categoria_id: number
-          nombre: string
+          method: string
+          selected_index: number
+          total_options: number
+          llm_response: string
         }
         api_calls: number
         api_tokens: number
         empresa: string
         forced_by_keywords: boolean
+        claim_category: string
         estado: string
         agent_name: string
         processed_at: string
+        rad_open: string
       }
       execution_details: {
         mode: string
@@ -109,26 +150,20 @@ export type AgenteProcessPqrResponse = {
           requires_data: Array<string>
           strategy: string
           match_details: {
-            scores: {
-              concept_similarity: number
-              keyword_match: number
-              exact_match: number
-              name_similarity: number
-              company_match: number
-            }
-            total_score: number
-            normalized_score: number
-            tipologia_id: number
-            categoria_id: number
-            nombre: string
+            method: string
+            selected_index: number
+            total_options: number
+            llm_response: string
           }
           api_calls: number
           api_tokens: number
           empresa: string
           forced_by_keywords: boolean
+          claim_category: string
           estado: string
           agent_name: string
           processed_at: string
+          rad_open: string
         }
         success: boolean
       }>
@@ -147,26 +182,20 @@ export type AgenteProcessPqrResponse = {
         requires_data: Array<string>
         strategy: string
         match_details: {
-          scores: {
-            concept_similarity: number
-            keyword_match: number
-            exact_match: number
-            name_similarity: number
-            company_match: number
-          }
-          total_score: number
-          normalized_score: number
-          tipologia_id: number
-          categoria_id: number
-          nombre: string
+          method: string
+          selected_index: number
+          total_options: number
+          llm_response: string
         }
         api_calls: number
         api_tokens: number
         empresa: string
         forced_by_keywords: boolean
+        claim_category: string
         estado: string
         agent_name: string
         processed_at: string
+        rad_open: string
       }
     }
     claim_subcategory: string
@@ -183,26 +212,20 @@ export type AgenteProcessPqrResponse = {
       requires_data: Array<string>
       strategy: string
       match_details: {
-        scores: {
-          concept_similarity: number
-          keyword_match: number
-          exact_match: number
-          name_similarity: number
-          company_match: number
-        }
-        total_score: number
-        normalized_score: number
-        tipologia_id: number
-        categoria_id: number
-        nombre: string
+        method: string
+        selected_index: number
+        total_options: number
+        llm_response: string
       }
       api_calls: number
       api_tokens: number
       empresa: string
       forced_by_keywords: boolean
+      claim_category: string
       estado: string
       agent_name: string
       processed_at: string
+      rad_open: string
     }
     decision_result: {
       decision: string
@@ -211,17 +234,84 @@ export type AgenteProcessPqrResponse = {
       confidence: number
       rules_evaluated: number
       execution_time: number
-      contract_citations: Array<any>
+      contract_citations: Array<{
+        article: string
+        title: string
+        content: string
+        company: string
+        relevance_score: number
+      }>
       contract_company: string
       contract_query_terms: Array<string>
       tipologia_normativa_used: boolean
     }
     decision: string
     decision_justification: string
-    contract_citations: Array<any>
+    contract_citations: Array<{
+      article: string
+      title: string
+      content: string
+      company: string
+      relevance_score: number
+    }>
     contract_company: string
     contract_query_terms: Array<string>
-    validation_result_str: string
+    validation_result: {
+      validation_report: {
+        validation_id: string
+        overall_status: boolean
+        total_rules: number
+        passed_rules: number
+        failed_rules: number
+        warnings: number
+        errors: number
+        summary: {
+          message: string
+        }
+        execution_time: number
+        results: Array<any>
+      }
+      validation_status: boolean
+      validation_errors: Array<any>
+      validation_warnings: Array<any>
+      validation_summary: string
+      validation_metrics: {
+        total_rules: number
+        passed_rules: number
+        failed_rules: number
+        warnings: number
+        errors: number
+        execution_time: number
+      }
+      pqr_data: {
+        raw_text: string
+        historical_consumption_from_images: Array<any>
+        nic: number
+        customer_name: string
+        address: string
+        contact_phone: string
+        claim_radicado_pqr: string
+        claim_category: string
+        claim_summary: string
+        company_claim_id: string
+        is_claim_valid: boolean
+        is_compliant: boolean
+        consumption_data_missing: boolean
+        consumption_source: string
+        requires_manual_input: boolean
+        missing_data_message: string
+        basic_data_missing: boolean
+        basic_data_source: string
+        debt_data_missing: boolean
+        debt_data_source: string
+        consumption_validation: {
+          is_valid: boolean
+          claim_justified: boolean
+          analysis: string
+          details: {}
+        }
+      }
+    }
     validation_status: boolean
     validation_errors: Array<any>
     validation_warnings: Array<any>
@@ -267,7 +357,7 @@ export type AgenteProcessPqrResponse = {
         nic?: number
         customer_name?: string
         address?: string
-        claim_date?: string
+        claim_date: any
         claim_radicado_pqr?: string
         claim_category?: string
         claim_subcategory?: string
@@ -276,7 +366,13 @@ export type AgenteProcessPqrResponse = {
         decision_justification?: string
         is_claim_valid: any
         invalidation_reason: any
-        contract_citations?: Array<any>
+        contract_citations?: Array<{
+          article: string
+          title: string
+          content: string
+          company: string
+          relevance_score: number
+        }>
         validation_status?: boolean
         validation_errors?: Array<any>
         validation_warnings?: Array<any>
@@ -289,12 +385,9 @@ export type AgenteProcessPqrResponse = {
       }
     }>
   }
+  welcome_message: string
+  chat_enabled: boolean
   state: string
   checklist: Array<string>
-  conversation_id: any
-  user_prompts: any
-  requires_user_input: boolean
-  api_calls: number
-  api_tokens: number
-  errors: number
+  processing_time: number
 }

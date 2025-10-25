@@ -1,49 +1,55 @@
-export interface AgenteProcessVerbalPqrResponse {
-  message: string
-  rad_open: string
+export interface ProcessOvirtualDto {
   session_id: string
+  rad_open: string
+  canal: string
+  has_attachment: boolean
+  attachment_type: any
   processing_data: {
-    canal: string
-    rad_open: string
-    raw_text: string
-    descripcion: string
+    nic: number
+    customer_name: string
+    customer_id: string
+    contact_email: string
+    contact_phone: string
     claim_summary: string
+    claim_radicado_pqr: string
+    company_claim_id: string
+    claim_date: string
+    raw_text: string
+    canal: string
+    data_source: string
+    documento_identidad: string
+    extraction_method: string
+    requires_pdf_processing: boolean
+    has_attachment: boolean
     company: string
     detected_company: string
     claim_category: string
-    nic: number
-    customer_name: string
-    address: string
-    contact_phone: string
-    contact_email: string
-    claim_radicado_pqr: string
-    claim_date: string
+    attachment_type: any
     metadata: {
       input_type: string
       canal: string
       rad_open: string
-      timestamp: string
-      ciudad_departamento: string
+      data_source: string
+      has_attachment: boolean
+      attachment_type: any
+      timestamp: number
       detected_company: string
       detection_confidence: number
       claim_category: string
+      extracted_text: string
       nic: number
       customer_name: string
       claim_date: string
-      extracted_text: string
-      text_confidence: number
-      text_format: string
     }
     session_id: string
-    run_id: string
     execution_id: string
     structured_output: {
       raw_text: string
       historical_consumption_from_images: Array<any>
       nic: number
       customer_name: string
-      customer_id: any
-      address: string
+      customer_id: string
+      address: any
       claim_date: string
       contact_email: string
       contact_phone: string
@@ -51,7 +57,7 @@ export interface AgenteProcessVerbalPqrResponse {
       claim_category: string
       claim_summary: string
       company_consecutive_id: any
-      company_claim_id: any
+      company_claim_id: string
       is_claim_valid: boolean
       invalidation_reason: any
       decision: any
@@ -59,12 +65,22 @@ export interface AgenteProcessVerbalPqrResponse {
       generated_response_text: any
       is_compliant: boolean
       compliance_details: any
+      extraction_metadata: {}
+      extracted_text: string
+      rad_open: string
+      detected_company: string
+      detection_confidence: number
+      detection_method: string
+      detection_details: string
     }
+    extracted_text: string
     historical_consumption_from_images: Array<any>
+    detection_confidence: number
+    detection_method: string
+    detection_details: string
     extraction_data: {
       nic: number
       nombre_usuario: string
-      direccion: string
       email: string
       fecha_reclamo: string
       numero_reclamo: string
@@ -75,15 +91,23 @@ export interface AgenteProcessVerbalPqrResponse {
       historical_consumption_from_images: Array<any>
       nic: number
       customer_name: string
-      address: string
+      customer_id: string
       claim_date: string
       contact_email: string
       contact_phone: string
       claim_radicado_pqr: string
       claim_category: string
       claim_summary: string
+      company_claim_id: string
       is_claim_valid: boolean
       is_compliant: boolean
+      extraction_metadata: {}
+      extracted_text: string
+      rad_open: string
+      detected_company: string
+      detection_confidence: number
+      detection_method: string
+      detection_details: string
       consumption_data_missing: boolean
       consumption_source: string
       requires_manual_input: boolean
@@ -107,18 +131,10 @@ export interface AgenteProcessVerbalPqrResponse {
         requires_data: Array<string>
         strategy: string
         match_details: {
-          scores: {
-            concept_similarity: number
-            keyword_match: number
-            exact_match: number
-            name_similarity: number
-            company_match: number
-          }
-          total_score: number
-          normalized_score: number
-          tipologia_id: number
-          categoria_id: number
-          nombre: string
+          method: string
+          selected_index: number
+          total_options: number
+          llm_response: string
         }
         api_calls: number
         api_tokens: number
@@ -151,18 +167,10 @@ export interface AgenteProcessVerbalPqrResponse {
           requires_data: Array<string>
           strategy: string
           match_details: {
-            scores: {
-              concept_similarity: number
-              keyword_match: number
-              exact_match: number
-              name_similarity: number
-              company_match: number
-            }
-            total_score: number
-            normalized_score: number
-            tipologia_id: number
-            categoria_id: number
-            nombre: string
+            method: string
+            selected_index: number
+            total_options: number
+            llm_response: string
           }
           api_calls: number
           api_tokens: number
@@ -191,18 +199,10 @@ export interface AgenteProcessVerbalPqrResponse {
         requires_data: Array<string>
         strategy: string
         match_details: {
-          scores: {
-            concept_similarity: number
-            keyword_match: number
-            exact_match: number
-            name_similarity: number
-            company_match: number
-          }
-          total_score: number
-          normalized_score: number
-          tipologia_id: number
-          categoria_id: number
-          nombre: string
+          method: string
+          selected_index: number
+          total_options: number
+          llm_response: string
         }
         api_calls: number
         api_tokens: number
@@ -229,18 +229,10 @@ export interface AgenteProcessVerbalPqrResponse {
       requires_data: Array<string>
       strategy: string
       match_details: {
-        scores: {
-          concept_similarity: number
-          keyword_match: number
-          exact_match: number
-          name_similarity: number
-          company_match: number
-        }
-        total_score: number
-        normalized_score: number
-        tipologia_id: number
-        categoria_id: number
-        nombre: string
+        method: string
+        selected_index: number
+        total_options: number
+        llm_response: string
       }
       api_calls: number
       api_tokens: number
@@ -259,14 +251,26 @@ export interface AgenteProcessVerbalPqrResponse {
       confidence: number
       rules_evaluated: number
       execution_time: number
-      contract_citations: Array<any>
+      contract_citations: Array<{
+        article: string
+        title: string
+        content: string
+        company: string
+        relevance_score: number
+      }>
       contract_company: string
       contract_query_terms: Array<string>
       tipologia_normativa_used: boolean
     }
     decision: string
     decision_justification: string
-    contract_citations: Array<any>
+    contract_citations: Array<{
+      article: string
+      title: string
+      content: string
+      company: string
+      relevance_score: number
+    }>
     contract_company: string
     contract_query_terms: Array<string>
     validation_result: {
@@ -301,15 +305,23 @@ export interface AgenteProcessVerbalPqrResponse {
         historical_consumption_from_images: Array<any>
         nic: number
         customer_name: string
-        address: string
+        customer_id: string
         claim_date: string
         contact_email: string
         contact_phone: string
         claim_radicado_pqr: string
         claim_category: string
         claim_summary: string
+        company_claim_id: string
         is_claim_valid: boolean
         is_compliant: boolean
+        extraction_metadata: {}
+        extracted_text: string
+        rad_open: string
+        detected_company: string
+        detection_confidence: number
+        detection_method: string
+        detection_details: string
         consumption_data_missing: boolean
         consumption_source: string
         requires_manual_input: boolean
@@ -364,7 +376,7 @@ export interface AgenteProcessVerbalPqrResponse {
       output: {
         nic?: number
         customer_name?: string
-        address?: string
+        address: any
         claim_date?: string
         claim_radicado_pqr?: string
         claim_category?: string
@@ -374,7 +386,13 @@ export interface AgenteProcessVerbalPqrResponse {
         decision_justification?: string
         is_claim_valid: any
         invalidation_reason: any
-        contract_citations?: Array<any>
+        contract_citations?: Array<{
+          article: string
+          title: string
+          content: string
+          company: string
+          relevance_score: number
+        }>
         validation_status?: boolean
         validation_errors?: Array<any>
         validation_warnings?: Array<any>
@@ -386,9 +404,10 @@ export interface AgenteProcessVerbalPqrResponse {
         keys?: Array<string>
       }
     }>
-    checklist: Array<string>
   }
-  status: string
-  processing_time: number
+  welcome_message: string
   chat_enabled: boolean
+  state: string
+  checklist: Array<string>
+  processing_time: number
 }

@@ -25,6 +25,9 @@ export class PqrCasoEntity {
   @Column({ type: "text", nullable: true })
   agente_decision: string | null;
 
+  @Column({ type: "text", nullable: true })
+  agente_session_id: string | null;
+
   @Column({ type: "varchar", length: 250, nullable: true })
   cliente_nombre: string | null;
 

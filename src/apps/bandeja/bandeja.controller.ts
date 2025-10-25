@@ -13,8 +13,8 @@ export class BandejaController {
   @ApiOperation({ summary: "Obtiene todos los registros de las base de datos de mercurio o afinia" })
   @ApiResponse({ type: [ BandejaDto ]})
   @Get("all")
-  async findAll() {
-    return this.service.findAll();
+  async findAll(@Session() session: any) {
+    return this.service.findAll(session.usuario);
   }
 
   @ApiOperation({ summary: "Obtiene la información del pqr"})
@@ -33,8 +33,8 @@ export class BandejaController {
 
   @ApiExcludeEndpoint()
   @Get("download-report")
-  async download_report(@Res() res: Response) {
-    return this.service.download_report(res);
+  async download_report(@Session() session: any, @Res() res: Response) {
+    return this.service.download_report(session.usuario, res);
   }
 
   @ApiOperation({ summary: "Cargar un pqr al agente" })
@@ -48,5 +48,11 @@ export class BandejaController {
   @Get("download-file")
   async s3_download(@Query("path") path: string, @Res() res: Response) {
     return this.service.s3_download(path, res);
+  }
+
+  @ApiExcludeEndpoint()
+  @Get("chat")
+  async get_chat(@Query("caso_id") caso_id: number) {
+    return this.service.get_chat(caso_id);
   }
 }

@@ -448,7 +448,4 @@ export interface ISessionUsuario {
     id: number;
     nombre: string;
   };
-  chat: {
-    session_id: string
-  };
 }
