@@ -15,10 +15,11 @@ services:
     container_name: hla-redis
     image: redis
     restart: always
+    command: ["redis-server", "--requirepass", "S3gur1d4d?"]
     expose:
       - 6379
-    networks:
-      - hla-net
+    ports:
+      - 6379:6379
 
 networks:
   hla-net:
