@@ -59,7 +59,13 @@ export class PqrCasoEntity {
   estado_id: number;
 
   @Column({ type: "bool", nullable: true, default: false })
-  processed: boolean;
+  procesado: boolean;
+
+  @Column({ type: "bool", nullable: true, default: false })
+  procesando: boolean;
+
+  @Column({ type: "bool", nullable: true, default: false })
+  procesado_error: boolean;
 
   @Column({ type: "boolean", default: false })
   eliminado: boolean;

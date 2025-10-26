@@ -1,11 +1,9 @@
-import { BadRequestException, HttpException, 
-  HttpStatus, Inject, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-import { AgenteChatPqrQueryResponse } from "./params/agente-chat-pqr-query-response";
+import { BadRequestException, HttpException, HttpStatus, 
+  Inject, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
 import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
 import { DYNAMO_CLIENT } from "@shared/aws-dynamo/aws-dynamo.module";
-import { AgenteChatResponse } from "./params/agente-chat-response";
 import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
@@ -27,6 +25,7 @@ import { DataSource } from "typeorm";
 import { AxiosError } from "axios";
 import { Response } from "express";
 import FormData from "form-data";
+import { ChatAnexosDto } from "./params/chat_anexos_dto";
 
 @Injectable()
 export class BandejaService {
@@ -65,12 +64,9 @@ export class BandejaService {
     this.logger.debug("(Waiting) Consultando bandeja de entrada ...");
 
     const proyecto = session.proyecto.nombre;
-
-    console.log(proyecto);
-
     const filtro_tabla: Record<string, string> = {
-      "Afinia": "pu.tabla_origen = 'mercurio_afinia_pendiente' or pu.tabla_origen = 'mercurio_afinia_verbales'",
-      "Aire": "pu.tabla_origen = 'mercurio_aire_pendiente'"
+      "Afinia": "pu.tabla_origen = 'mercurio_afinia_pendientes' or pu.tabla_origen = 'mercurio_afinia_verbales'",
+      "Aire": "pu.tabla_origen = 'mercurio_aire_pendientes'"
     };
 
     const pqrUnificadaRepo = this.dts.getRepository(PqrUnificadaEntity);
@@ -237,14 +233,16 @@ export class BandejaService {
       }
 
       /** Validación para los casos de verbales y oficina virtual */
-      if (pqr_caso.processed == false) {
+      if (pqr_caso.procesado_error == true || (pqr_caso.procesado == false && pqr_caso.procesando == false)) {
         if (pqr_caso.origen.verbales == true && pqr_caso.origen.rad_open) {
           this.verbales.processing_verbales(session, pqr_caso.origen.rad_open, pqr_caso.id, pqrEstado);
-          
+        }
+        else if (pqr_caso.origen.oficina_virtual == true && pqr_caso.pqr_cargada && pqr_caso.origen.rad_open) {
+          this.ovirtual.processsing_ov(session, pqr_caso.origen.rad_open, pqr_caso.id, pqrEstado);
         }
         else {
-          if (pqr_caso.origen.oficina_virtual == true && pqr_caso.pqr_cargada && pqr_caso.origen.rad_open) {
-            this.ovirtual.processsing_ov(session, pqr_caso.origen.rad_open, pqr_caso.id, pqrEstado);
+          if (pqr_caso.pqr_archivo_ruta && pqr_caso.pqr_archivo_nombre) {
+            this.escritos.process_fisico(session, pqr_caso.pqr_archivo_ruta, pqr_caso.pqr_archivo_nombre, pqr_caso.id, pqrEstado)
           }
         }
       }
@@ -301,12 +299,11 @@ export class BandejaService {
     }
   }
 
-  async chat(session: ISessionUsuario, dto: string, file?: Express.Multer.File,) {
+  async chat(session: ISessionUsuario, dto: string, attachment?: Express.Multer.File,) {
     try {
+      this.logger.debug("(Waiting) [Pqr] - query ...");
+
       const chat: ChatDto = JSON.parse(dto);
-      
-      this.logger.debug("(Waiting) Consultando pqr ...");
-      
       const pqrCaso = await this.dts.getRepository(PqrCasoEntity).findOne({
         relations: { origen: true },
         where: { id: chat.id, eliminado: false }
@@ -315,79 +312,104 @@ export class BandejaService {
       if (pqrCaso == null) {
         throw new BadRequestException("No se encontró caso relacionado.");
       }
+
+      this.logger.debug("(OK) [Pqr] - query");
       
-      // if (file) {
-        // const proyecto = session.proyecto.nombre;
+      if (attachment) {
+        this.logger.debug("(Init) [Attachment] - file");
+        this.logger.debug("(Waiting) [S3] - loading file ...");
+        
+        const base = this.config.get<string>("agente.endpoint");
+        const bucket = this.config.get<any>("s3.bucket");
+        const formData = new FormData();
+        const proyecto = session.proyecto.nombre;
+        const carpeta_pqr: Record<string, string> = {
+          'Aire': `Central_De_Escritos/Air-e/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/adjuntos`,
+          'Afinia': `Central_De_Escritos/Afinia/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/adjuntos`
+        };
 
-      //   this.logger.debug("(Waiting) Subiendo archivo del USER al bucket ...");
+        const file_ext = attachment.originalname.match(/\.[a-z]{3,}$/)?.at(0);
+        const file_id = `${pqrCaso.origen.rad_open}_${this.timeStamp()}`
+        const file_path = `${carpeta_pqr[proyecto]}/${file_id}${file_ext}`;
 
-      //   /** Carga el archivo al bucket */
-      //   const carpeta_pqr: Record<string, string> = {
-      //     'Aire': `Central_De_Escritos/Air-e/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/adjuntos`,
-      //     'Afinia': `Central_De_Escritos/Afinia/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/adjuntos`
-      //   };
+        const command = new PutObjectCommand({
+          Bucket: bucket,
+          Key: file_path,
+          Body: attachment.buffer,
+          ContentType: attachment.mimetype,
+          ContentDisposition: `attachment; filename="${attachment.originalname}"`
+        });
 
-      //   const file_ext = file.originalname.match(/\.[a-z]{3,}$/)?.at(0);
-      //   const file_id = `${pqrCaso.origen.rad_open}_${this.timeStamp()}`
-      //   const file_path = `${carpeta_pqr[proyecto]}/${file_id}${file_ext}`;
+        await this.s3.send(command);
 
-      //   const command = new PutObjectCommand({
-      //     Bucket: this.config.get<string>("s3.bucket")!,
-      //     Key: file_path,
-      //     Body: file.buffer,
-      //     ContentType: file.mimetype,
-      //     ContentDisposition: `attachment; filename="${file.originalname}"`
-      //   });
+        this.logger.debug("(OK) [S3] - file loaded");
+        this.logger.debug("(Waiting) [chat] - inserting ...");
 
-      //   await this.s3.send(command);
+        await this.dts.transaction(async (manager) => {
+          await manager.save(PqrChatEntity, {
+            rol: "user",
+            nombre: chat.username,
+            caso_id: chat.id,
+            text: chat.message,
+            archivo_nombre: attachment.originalname,
+            archivo_url: file_path,
+            archivo_type: attachment.mimetype,
+            fecha: chat.timestamp
+          });
 
-      //   this.logger.debug("(OK) Archivo del USER sibido al bucket");
+          this.logger.debug("(OK) [Chat] - inserted");
+        });
 
-      //   dataUser.archivo_nombre = file.originalname;
-      //   dataUser.archivo_url = file_path;
-      //   dataUser.archivo_type = file.mimetype;
+        this.logger.debug("(Waiting) [Modela IA] - request ...");
 
-      //   this.logger.debug("(Waiting) Consultando al modelo IA - Archivo ...");
+        formData.append("session_id", pqrCaso.agente_session_id);
+        formData.append("file", attachment.buffer, attachment.originalname);
+        formData.append("tipo_anexo", chat.tipo_anexo);
+        formData.append("descripcion", chat.message);
 
-      //   const formData = new FormData();
-      //   formData.append("message", requestData.message);
-      //   formData.append("session_id", session.chat.session_id);
-      //   formData.append("file", file.buffer, file.originalname);
+        const obs = this.http.post<ChatAnexosDto>(`${base}/anexos`, formData, {
+          headers: formData.getHeaders(),
+          timeout: 5 * 60 * 1000,
+          maxRedirects: 5
+        });
 
-      //   const response = await firstValueFrom(
-      //     this.http.post<AgenteChatResponse>(this.api_agente_ia.chat.texto_archivo, formData, {
-      //       headers: formData.getHeaders()
-      //     })
-      //   );
+        obs.subscribe({
+          next: async (res) => {
+              this.logger.debug("(OK) [Modelo IA] - responsed");
+              this.logger.debug("(Waiting) [Chat] - inserting ...");
 
-      //   this.logger.debug("(OK) Modelo IA respondio exitosamente");
-      //   this.logger.debug("(Waiting) Registrando la respuesta del modelo IA ...");
+              const date = new Date();
+      
+              const dataModel = {
+                rol: "model",
+                nombre: "Agente",
+                caso_id: pqrCaso.id,
+                fecha: date.toISOString(),
+                text: res.data?.new_processing_data?.decision_justification || "Unknow response"
+              }
+      
+              await this.dts.transaction(async (manager) => {
+                await manager.save(PqrChatEntity, dataModel);
+              });
+      
+            this.logger.debug("(OK) [Chat] - inserted");
 
-      //   /** Inserta el mensaje del modelo IA */
-      //   const date = new Date();
-
-      //   const dataModel = {
-      //     rol: "model",
-      //     nombre: "Agente",
-      //     caso_id: requestData.id,
-      //     fecha: date.toISOString(),
-      //     text: response.data.response
-      //   }
-
-      //   await this.dts.transaction(async (manager) => {
-      //     await manager.save(PqrChatEntity, dataModel);
-      //   });
-
-      //   this.logger.debug("(OK) Respuesta del modelo IA registrada");
-
-      //   return {
-      //     message: dataModel.text,
-      //     timestamp: dataModel.fecha
-      //   };
-      // }
-
-      if (pqrCaso.origen.verbales == true) {
-        this.verbales.chat_verbales(session, chat, pqrCaso.agente_session_id || "");
+            this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+          }
+        });
+        
+        this.logger.debug("(Finish) [Attachment] - file");
+      }
+      else {
+        if (pqrCaso.origen.verbales == true) {
+          this.verbales.chat_verbales(session, chat, pqrCaso.agente_session_id || "");
+        }
+        else if (pqrCaso.origen.oficina_virtual == true) {
+          this.ovirtual.chat_ov(session, chat, pqrCaso.agente_session_id || "");
+        }
+        else {
+          this.escritos.chat_fisico(session, chat, pqrCaso.agente_session_id || "")
+        }
       }
     }
     catch (error) {
@@ -488,7 +510,6 @@ export class BandejaService {
 
       this.logger.debug("(Waiting) [Bucket] file uploading ...");
 
-      /** Cargue de archivo a S3 */
       const command = new PutObjectCommand({
         Bucket: bucket,
         Key: file_path,
@@ -527,7 +548,7 @@ export class BandejaService {
       this.logger.debug("(Finish) [Pqr upload]");
       this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
 
-      this.escritos.process_fisico(session, file, pqrCaso.id, estado);
+      this.escritos.process_fisico(session, file_path, file.originalname, pqrCaso.id, estado);
     }
     catch (error) {
       if (error instanceof HttpException) {
