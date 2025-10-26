@@ -25,6 +25,9 @@ export class PqrCasoEntity {
   @Column({ type: "text", nullable: true })
   agente_decision: string | null;
 
+  @Column({ type: "text", nullable: true })
+  agente_session_id: string | null;
+
   @Column({ type: "varchar", length: 250, nullable: true })
   cliente_nombre: string | null;
 
@@ -56,7 +59,13 @@ export class PqrCasoEntity {
   estado_id: number;
 
   @Column({ type: "bool", nullable: true, default: false })
-  processed: boolean;
+  procesado: boolean;
+
+  @Column({ type: "bool", nullable: true, default: false })
+  procesando: boolean;
+
+  @Column({ type: "bool", nullable: true, default: false })
+  procesado_error: boolean;
 
   @Column({ type: "boolean", default: false })
   eliminado: boolean;

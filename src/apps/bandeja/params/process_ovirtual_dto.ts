@@ -1,24 +1,38 @@
-export interface AgenteChatResponse {
-  response: string
-  intention: string
-  confidence: number
-  agents_executed: Array<string>
+export interface ProcessOvirtualDto {
+  session_id: string
+  rad_open: string
+  canal: string
+  has_attachment: boolean
+  attachment_type: any
   processing_data: {
-    pdf_path: string
-    pdf_bytes_info: {
-      size: number
-      type: string
-      available: boolean
-    }
+    nic: number
+    customer_name: string
+    customer_id: string
+    contact_email: string
+    contact_phone: string
+    claim_summary: string
+    claim_radicado_pqr: string
+    company_claim_id: string
+    claim_date: string
+    raw_text: string
+    canal: string
+    data_source: string
+    documento_identidad: string
+    extraction_method: string
+    requires_pdf_processing: boolean
+    has_attachment: boolean
     company: string
-    document_content: string
-    original_filename: string
-    pdf_name: string
+    detected_company: string
+    claim_category: string
+    attachment_type: any
     metadata: {
       input_type: string
-      has_pdf: boolean
-      original_filename: string
-      timestamp: string
+      canal: string
+      rad_open: string
+      data_source: string
+      has_attachment: boolean
+      attachment_type: any
+      timestamp: number
       detected_company: string
       detection_confidence: number
       claim_category: string
@@ -28,36 +42,81 @@ export interface AgenteChatResponse {
       claim_date: string
     }
     session_id: string
-    run_id: string
     execution_id: string
-    claim_radicado_pqr: string
-    structured_output_str: string
-    raw_text: string
+    structured_output: {
+      raw_text: string
+      historical_consumption_from_images: Array<any>
+      nic: number
+      customer_name: string
+      customer_id: string
+      address: any
+      claim_date: string
+      contact_email: string
+      contact_phone: string
+      claim_radicado_pqr: string
+      claim_category: string
+      claim_summary: string
+      company_consecutive_id: any
+      company_claim_id: string
+      is_claim_valid: boolean
+      invalidation_reason: any
+      decision: any
+      decision_justification: any
+      generated_response_text: any
+      is_compliant: boolean
+      compliance_details: any
+      extraction_metadata: {}
+      extracted_text: string
+      rad_open: string
+      detected_company: string
+      detection_confidence: number
+      detection_method: string
+      detection_details: string
+    }
     extracted_text: string
-    nic: number
-    customer_name: string
-    customer_id: string
-    address: string
-    contact_email: string
-    contact_phone: string
-    claim_category: string
-    claim_summary: string
-    claim_date: string
     historical_consumption_from_images: Array<any>
-    detected_company: string
     detection_confidence: number
     detection_method: string
     detection_details: string
     extraction_data: {
       nic: number
       nombre_usuario: string
-      direccion: string
       email: string
       fecha_reclamo: string
       numero_reclamo: string
       consumo_historico: Array<any>
     }
-    pqr_data_str: string
+    pqr_data: {
+      raw_text: string
+      historical_consumption_from_images: Array<any>
+      nic: number
+      customer_name: string
+      customer_id: string
+      claim_date: string
+      contact_email: string
+      contact_phone: string
+      claim_radicado_pqr: string
+      claim_category: string
+      claim_summary: string
+      company_claim_id: string
+      is_claim_valid: boolean
+      is_compliant: boolean
+      extraction_metadata: {}
+      extracted_text: string
+      rad_open: string
+      detected_company: string
+      detection_confidence: number
+      detection_method: string
+      detection_details: string
+      consumption_data_missing: boolean
+      consumption_source: string
+      requires_manual_input: boolean
+      missing_data_message: string
+      basic_data_missing: boolean
+      basic_data_source: string
+      debt_data_missing: boolean
+      debt_data_source: string
+    }
     classification_result: {
       document_type: string
       confidence: number
@@ -72,26 +131,20 @@ export interface AgenteChatResponse {
         requires_data: Array<string>
         strategy: string
         match_details: {
-          scores: {
-            concept_similarity: number
-            keyword_match: number
-            exact_match: number
-            name_similarity: number
-            company_match: number
-          }
-          total_score: number
-          normalized_score: number
-          tipologia_id: number
-          categoria_id: number
-          nombre: string
+          method: string
+          selected_index: number
+          total_options: number
+          llm_response: string
         }
         api_calls: number
         api_tokens: number
         empresa: string
         forced_by_keywords: boolean
+        claim_category: string
         estado: string
         agent_name: string
         processed_at: string
+        rad_open: string
       }
       execution_details: {
         mode: string
@@ -114,26 +167,20 @@ export interface AgenteChatResponse {
           requires_data: Array<string>
           strategy: string
           match_details: {
-            scores: {
-              concept_similarity: number
-              keyword_match: number
-              exact_match: number
-              name_similarity: number
-              company_match: number
-            }
-            total_score: number
-            normalized_score: number
-            tipologia_id: number
-            categoria_id: number
-            nombre: string
+            method: string
+            selected_index: number
+            total_options: number
+            llm_response: string
           }
           api_calls: number
           api_tokens: number
           empresa: string
           forced_by_keywords: boolean
+          claim_category: string
           estado: string
           agent_name: string
           processed_at: string
+          rad_open: string
         }
         success: boolean
       }>
@@ -152,26 +199,20 @@ export interface AgenteChatResponse {
         requires_data: Array<string>
         strategy: string
         match_details: {
-          scores: {
-            concept_similarity: number
-            keyword_match: number
-            exact_match: number
-            name_similarity: number
-            company_match: number
-          }
-          total_score: number
-          normalized_score: number
-          tipologia_id: number
-          categoria_id: number
-          nombre: string
+          method: string
+          selected_index: number
+          total_options: number
+          llm_response: string
         }
         api_calls: number
         api_tokens: number
         empresa: string
         forced_by_keywords: boolean
+        claim_category: string
         estado: string
         agent_name: string
         processed_at: string
+        rad_open: string
       }
     }
     claim_subcategory: string
@@ -188,26 +229,20 @@ export interface AgenteChatResponse {
       requires_data: Array<string>
       strategy: string
       match_details: {
-        scores: {
-          concept_similarity: number
-          keyword_match: number
-          exact_match: number
-          name_similarity: number
-          company_match: number
-        }
-        total_score: number
-        normalized_score: number
-        tipologia_id: number
-        categoria_id: number
-        nombre: string
+        method: string
+        selected_index: number
+        total_options: number
+        llm_response: string
       }
       api_calls: number
       api_tokens: number
       empresa: string
       forced_by_keywords: boolean
+      claim_category: string
       estado: string
       agent_name: string
       processed_at: string
+      rad_open: string
     }
     decision_result: {
       decision: string
@@ -238,7 +273,65 @@ export interface AgenteChatResponse {
     }>
     contract_company: string
     contract_query_terms: Array<string>
-    validation_result_str: string
+    validation_result: {
+      validation_report: {
+        validation_id: string
+        overall_status: boolean
+        total_rules: number
+        passed_rules: number
+        failed_rules: number
+        warnings: number
+        errors: number
+        summary: {
+          message: string
+        }
+        execution_time: number
+        results: Array<any>
+      }
+      validation_status: boolean
+      validation_errors: Array<any>
+      validation_warnings: Array<any>
+      validation_summary: string
+      validation_metrics: {
+        total_rules: number
+        passed_rules: number
+        failed_rules: number
+        warnings: number
+        errors: number
+        execution_time: number
+      }
+      pqr_data: {
+        raw_text: string
+        historical_consumption_from_images: Array<any>
+        nic: number
+        customer_name: string
+        customer_id: string
+        claim_date: string
+        contact_email: string
+        contact_phone: string
+        claim_radicado_pqr: string
+        claim_category: string
+        claim_summary: string
+        company_claim_id: string
+        is_claim_valid: boolean
+        is_compliant: boolean
+        extraction_metadata: {}
+        extracted_text: string
+        rad_open: string
+        detected_company: string
+        detection_confidence: number
+        detection_method: string
+        detection_details: string
+        consumption_data_missing: boolean
+        consumption_source: string
+        requires_manual_input: boolean
+        missing_data_message: string
+        basic_data_missing: boolean
+        basic_data_source: string
+        debt_data_missing: boolean
+        debt_data_source: string
+      }
+    }
     validation_status: boolean
     validation_errors: Array<any>
     validation_warnings: Array<any>
@@ -283,7 +376,7 @@ export interface AgenteChatResponse {
       output: {
         nic?: number
         customer_name?: string
-        address?: string
+        address: any
         claim_date?: string
         claim_radicado_pqr?: string
         claim_category?: string
@@ -307,13 +400,14 @@ export interface AgenteChatResponse {
         response_preview: any
         template_used: any
         output_formats?: Array<any>
-        output_file?: string
+        output_file: any
         keys?: Array<string>
       }
     }>
-    user_prompts: Array<any>
   }
-  session_id: string
+  welcome_message: string
+  chat_enabled: boolean
+  state: string
+  checklist: Array<string>
   processing_time: number
-  status: string
 }

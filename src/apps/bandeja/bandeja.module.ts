@@ -8,7 +8,10 @@ import { PqrChecklistEntity } from "./entity/pqr-checklist";
 import { AWSS3Module } from "@shared/aws-s3/aws-s3.module";
 import { BandejaController } from "./bandeja.controller";
 import { ExcelService } from "@service/excel-service";
+import { EscritosServices } from "./escritas.service";
 import { PqrEstadoEntity } from "./entity/pqr-estado";
+import { OVirtualService } from "./ovirtual.service";
+import { VerbalesService } from "./verbales.service";
 import { BandejaService } from "./bandeja.service";
 import { PqrChatEntity } from "./entity/pqr-chat";
 import { PqrCasoEntity } from "./entity/pqr-caso";
@@ -19,18 +22,18 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule,
-    HttpModule,
     AWSDynamoDbModule,
+    ConfigModule,
     AWSS3Module,
+    HttpModule,
     TypeOrmModule.forFeature([
-      PqrEstadoEntity,
-      PqrHistorialEntity,
-      PqrChatEntity,
-      PqrChecklistEntity,
-      PqrUnificadaEntity,
-      PqrRegistroOvS3Entity,
       PqrRegistrosResponseS3Entity,
+      PqrRegistroOvS3Entity,
+      PqrChecklistEntity,
+      PqrHistorialEntity,
+      PqrUnificadaEntity,
+      PqrEstadoEntity,
+      PqrChatEntity,
       PqrCasoEntity,
     ]),
     EventsGatewayModule
@@ -39,8 +42,11 @@ import { Module } from "@nestjs/common";
     BandejaController
   ],
   providers: [
-    BandejaService ,
-    ExcelService
+    EscritosServices,
+    VerbalesService,
+    OVirtualService,
+    BandejaService,
+    ExcelService,
   ],
   exports: [
     BandejaService

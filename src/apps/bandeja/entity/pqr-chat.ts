@@ -19,7 +19,7 @@ export class PqrChatEntity {
   text: string | null;
 
   @Column({ type: "text", nullable: true })
-  archivo_nombre: string;
+  archivo_nombre: string | null;
 
   @Column({ type: "text", nullable: true })
   archivo_url: string | null;

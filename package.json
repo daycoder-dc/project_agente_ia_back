@@ -11,7 +11,10 @@
     "dev": "nest start --env-file .env --watch",
     "deploy": "docker compose up -d",
     "deploy:nginx": "docker compose up -d nginx",
-    "reg:certbot": "docker compose run --rm certbot certonly --webroot --webroot-path=/var/www/certbot -d mi.dominio.com --email=mi-eamil@email.com --agree-tos --no-eff-email --non-interactive"
+    "reg:certbot": "docker compose run --rm certbot certonly --webroot --webroot-path=/var/www/certbot -d mi.dominio.com --email=mi-eamil@email.com --agree-tos --no-eff-email --non-interactive",
+    "ren:certbot": "docker compose run --rm certbot renew --cert-name mi.dominio.com",
+    "reload:nginx": "docker exec nginx nginx -s reload",
+    "cert:certbot": "docker compose run --rm certbot certificates"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.911.0",
