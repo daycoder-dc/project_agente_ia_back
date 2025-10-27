@@ -41,7 +41,8 @@ async function bootstrap() {
 
   app.useLogger(logger);
   app.useGlobalInterceptors(new LoggerErrorInterceptor());
-
+  app.enableVersioning({ type: VersioningType.URI });
+  app.useGlobalFilters(new HttpExceptionFilter());
   app.useBodyParser("urlencoded", { extended: true });
   app.useBodyParser("json", { limit: "100mb" });
   app.disable("x-powered-by");
@@ -52,10 +53,6 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
     credentials: true
   });
-
-  app.enableVersioning({ type: VersioningType.URI });
-
-  app.useGlobalFilters(new HttpExceptionFilter());
 
   app.useGlobalPipes(new ValidationPipe({
     transform: true,

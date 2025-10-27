@@ -98,8 +98,8 @@ export class VerbalesService {
 
             {
               const clasificacion = [
-                `1. ${res.data.processing_data?.classification_result?.claim_category}\n`,
-                `2. ${res.data.processing_data?.classification_result?.claim_subcategory}\n`
+                `1. ${res.data.processing_data?.claim_category}\n`,
+                `2. ${res.data.processing_data?.claim_subcategory}\n`
               ].join("");
 
               await manager.update(PqrCasoEntity, { id: caso_id }, {

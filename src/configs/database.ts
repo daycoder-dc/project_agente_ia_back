@@ -8,7 +8,7 @@ import { Module } from "@nestjs/common";
       imports: [ ConfigModule ],
       inject: [ ConfigService ],
       useFactory: (configService: ConfigService) => {
-        const modo = configService.get<any>('server.env');
+        const env = configService.get<any>('server.env');
 
         return {
           type: 'postgres',
@@ -18,7 +18,7 @@ import { Module } from "@nestjs/common";
           password: configService.get<any>('database.pg.pass'),
           database: configService.get<any>('database.pg.name'),
           synchronize: configService.get<any>("database.pg.sync"),
-          logging: modo == "dev",
+          logging: env == "dev",
           logger: "file",
           autoLoadEntities: true,
           ssl: {
