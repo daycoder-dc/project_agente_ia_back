@@ -25,7 +25,7 @@ export class EscritosServices {
 
   private readonly logger = new Logger(EscritosServices.name);
 
-  async process_fisico(session: ISessionUsuario, ruta_archivo: string, nombre_archivo: string, caso_id: number, estado: Record<string, number>) {
+  async process_fisico(session: ISessionUsuario, ruta_archivo: string, nombre_archivo: string, caso_id: number, rad_open: string, estado: Record<string, number>) {
     const base = this.config.get<string>("agente.endpoint");
     const bucket = this.config.get<any>("s3.bucket");
 
@@ -49,6 +49,7 @@ export class EscritosServices {
 
     const data = new FormData();
     data.append("pdf_file", Buffer.from(file), nombre_archivo);
+    data.append("rad_open", rad_open);
     data.append("session_id", "");
 
     this.logger.debug("(Waiting) [Agente IA] - request ...");
@@ -117,8 +118,8 @@ export class EscritosServices {
 
             {
               const clasificacion = [
-                `1. ${res.data.processing_data?.classification_result?.claim_category}\n`,
-                `2. ${res.data.processing_data?.classification_result?.claim_subcategory}\n`
+                `1. ${res.data.processing_data?.claim_category}\n`,
+                `2. ${res.data.processing_data?.claim_subcategory}\n`
               ].join("");
   
               await manager.update(PqrCasoEntity, { id: caso_id }, {

@@ -44,7 +44,11 @@ export class BandejaDto {
   @ApiProperty()
   estado_agente: string;
 
+  @ApiProperty()
   estado_agente_color: string;
+
+  @ApiProperty()
+  carta_url: string | null;
 }
 
 @ApiSchema({ name: "BandejaPqrInfoResponse" })

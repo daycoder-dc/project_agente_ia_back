@@ -10,6 +10,7 @@ import { PqrChecklistEntity } from "./entity/pqr-checklist";
 import { PqrUnificadaEntity } from "./entity/pqr_unificada";
 import { ISessionUsuario } from "@app/auth/auth.service";
 import { S3_CLIENT } from "@shared/aws-s3/aws-s3.module";
+import { ChatAnexosDto } from "./params/chat_anexos_dto";
 import { ExcelService } from "@service/excel-service";
 import { EscritosServices } from "./escritas.service";
 import { PqrEstadoEntity } from "./entity/pqr-estado";
@@ -20,12 +21,10 @@ import { PqrCasoEntity } from "./entity/pqr-caso";
 import { ConfigService } from "@nestjs/config";
 import { HttpService } from "@nestjs/axios";
 import { ChatDto } from "./params/chat_dto";
-import { firstValueFrom } from "rxjs";
 import { DataSource } from "typeorm";
 import { AxiosError } from "axios";
 import { Response } from "express";
 import FormData from "form-data";
-import { ChatAnexosDto } from "./params/chat_anexos_dto";
 
 @Injectable()
 export class BandejaService {
@@ -92,6 +91,7 @@ export class BandejaService {
       resumen_caso: item.observacion,
       verbales: item.verbales,
       oficina_virtual: item.oficina_virtual,
+      carta_url: item.caso?.carta_url || null,
       estado_agente: item.verbales == true || item.oficina_virtual == true ?
         item.caso?.estado?.descripcion || "Pendiente Procesar" :
         item.caso?.estado?.descripcion || "Pendiente pdf. PQR",
@@ -242,7 +242,7 @@ export class BandejaService {
         }
         else {
           if (pqr_caso.pqr_archivo_ruta && pqr_caso.pqr_archivo_nombre) {
-            this.escritos.process_fisico(session, pqr_caso.pqr_archivo_ruta, pqr_caso.pqr_archivo_nombre, pqr_caso.id, pqrEstado)
+            this.escritos.process_fisico(session, pqr_caso.pqr_archivo_ruta, pqr_caso.pqr_archivo_nombre, pqr_caso.id, pqr_caso.origen.rad_open!, pqrEstado)
           }
         }
       }
@@ -385,11 +385,31 @@ export class BandejaService {
                 nombre: "Agente",
                 caso_id: pqrCaso.id,
                 fecha: date.toISOString(),
-                text: res.data?.new_processing_data?.decision_justification || "Unknow response"
+                text: res.data.warnings?.join("\n") || "Eh procesado tu anexo."
               }
       
               await this.dts.transaction(async (manager) => {
                 await manager.save(PqrChatEntity, dataModel);
+
+                const clasificacion = [
+                  `1. ${res.data.new_processing_data?.claim_category}\n`,
+                  `2. ${res.data.new_processing_data?.claim_subcategory}\n`
+                ].join("");
+
+                await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
+                  agente_pclaves: null,
+                  agente_lectura: res.data.new_processing_data?.claim_summary || null,
+                  agente_clasificacion: clasificacion,
+                  agente_decision: res.data.new_processing_data?.decision_justification || null,
+                  agente_session_id: res.data?.session_id || null,
+                  cliente_nombre: res.data.new_processing_data?.customer_name || null,
+                  cliente_nic: res.data.new_processing_data?.nic?.toString() || null,
+                  cliente_direccion: res.data.new_processing_data?.address || null,
+                  cliente_correo: res.data.new_processing_data?.contact_email || null,
+                  procesado: true,
+                  procesando: false,
+                  procesado_error: false
+                });
               });
       
             this.logger.debug("(OK) [Chat] - inserted");
@@ -548,7 +568,7 @@ export class BandejaService {
       this.logger.debug("(Finish) [Pqr upload]");
       this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
 
-      this.escritos.process_fisico(session, file_path, file.originalname, pqrCaso.id, estado);
+      this.escritos.process_fisico(session, file_path, file.originalname, pqrCaso.id, pqrCaso.origen.rad_open!, estado);
     }
     catch (error) {
       if (error instanceof HttpException) {
