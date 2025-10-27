@@ -11,6 +11,7 @@ import { ConfigService } from "@nestjs/config";
 import { ChatDto } from "./params/chat_dto";
 import { HttpService } from "@nestjs/axios";
 import { DataSource } from "typeorm";
+import { AxiosError } from "axios";
 
 @Injectable()
 export class OVirtualService {
@@ -141,7 +142,18 @@ export class OVirtualService {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true });
         });
 
-        this.gateway.server.emit("MODEL_PQR_ERROR", { id: session.id });
+        if (error instanceof AxiosError) {
+          this.gateway.server.emit("MODEL_PQR_ERROR", { 
+            id: session.id, 
+            message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
+          });
+        }
+        else {
+          this.gateway.server.emit("MODEL_PQR_ERROR", { 
+            id: session.id,
+            message: "Ocurrio un error en la comunicación con el modelo IA"
+          });
+        }
 
         this.logger.debug("(Fail) [Agente IA]");
       }
@@ -202,6 +214,20 @@ export class OVirtualService {
         this.logger.debug("(Finish) [Chat oficina virtual");
 
         this.gateway.server.emit("CHAT_MODELO_COMPLETE", { id: session.id });
+      },
+      error: (error) =>{
+        if (error instanceof AxiosError) {
+          this.gateway.server.emit("MODEL_PQR_ERROR", { 
+            id: session.id, 
+            message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
+          });
+        }
+        else {
+          this.gateway.server.emit("MODEL_PQR_ERROR", { 
+            id: session.id,
+            message: "Ocurrio un error en la comunicación con el modelo IA"
+          });
+        }
       }
     });
   }

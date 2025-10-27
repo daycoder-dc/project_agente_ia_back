@@ -92,6 +92,7 @@ export class BandejaService {
       verbales: item.verbales,
       oficina_virtual: item.oficina_virtual,
       carta_url: item.caso?.carta_url || null,
+      desicion: item.caso?.agente_decision || null,
       estado_agente: item.verbales == true || item.oficina_virtual == true ?
         item.caso?.estado?.descripcion || "Pendiente Procesar" :
         item.caso?.estado?.descripcion || "Pendiente pdf. PQR",
@@ -551,6 +552,7 @@ export class BandejaService {
           pqr_archivo_nombre: file.originalname,
           pqr_archivo_ruta: file_path,
           pqr_archivo_tipo: file.mimetype,
+          procesando: true,
           estado_id: estado['Pendiente Procesar']
         });
 
