@@ -42,6 +42,9 @@ export class BandejaDto {
   oficina_virtual: boolean;
 
   @ApiProperty()
+  desicion: string | null;
+
+  @ApiProperty()
   estado_agente: string;
 
   @ApiProperty()
