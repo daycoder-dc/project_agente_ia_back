@@ -100,12 +100,12 @@ async function bootstrap() {
   swaggerConfig.setVersion("1.0");
   
   if (env != "dev") {
-    swaggerConfig.addServer("/backend");
+    swaggerConfig.addServer("/api");
   }
 
   const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig.build());
 
-  SwaggerModule.setup("api", app, documentFactory, {
+  SwaggerModule.setup("docs", app, documentFactory, {
     customSiteTitle: "HLA Api rest"
   });
 
