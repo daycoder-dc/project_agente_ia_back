@@ -104,7 +104,7 @@ export class VerbalesService {
               ].join("");
 
               await manager.update(PqrCasoEntity, { id: caso_id }, {
-                agente_pclaves: null,
+                agente_pclaves: res.data.processing_data?.keywords?.join(",") || null,
                 agente_lectura: res.data.processing_data?.claim_summary || null,
                 agente_clasificacion: clasificacion,
                 agente_decision: res.data.processing_data?.decision_justification || null,
