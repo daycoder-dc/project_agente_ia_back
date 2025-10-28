@@ -13,6 +13,8 @@ import { ChatDto } from "./params/chat_dto";
 import { DataSource } from "typeorm";
 import { AxiosError } from "axios";
 import FormData from "form-data";
+import { ProcessFisicoDto } from "./params/process_fisico_dto";
+import { ChatFisicoDto } from "./params/chat_fisico_dto";
 
 @Injectable()
 export class EscritosServices {
@@ -59,7 +61,7 @@ export class EscritosServices {
       await manager.update(PqrCasoEntity, { id: caso_id }, { procesando: true });
     });
 
-    const obs = this.http.post<any>(`${base}/process/fisico`, data, {
+    const obs = this.http.post<ProcessFisicoDto>(`${base}/process/fisico`, data, {
       headers: data.getHeaders(),
       timeout: 5 * 60 * 1000,
       maxRedirects: 5
@@ -124,14 +126,14 @@ export class EscritosServices {
               ].join("");
   
               await manager.update(PqrCasoEntity, { id: caso_id }, {
-                agente_pclaves: null,
+                agente_pclaves: res.data.processing_data?.keywords.join(",") || null,
                 agente_lectura: res.data.processing_data?.claim_summary || null,
                 agente_clasificacion: clasificacion,
                 agente_decision: res.data.processing_data?.decision_justification || null,
                 agente_session_id: res.data?.session_id || null,
                 cliente_nombre: res.data.processing_data?.customer_name || null,
                 cliente_nic: res.data.processing_data?.nic?.toString() || null,
-                cliente_direccion: res.data.processing_data?.structured_output?.address || null,
+                cliente_direccion: res.data.processing_data?.address || null,
                 cliente_correo: res.data.processing_data?.contact_email || null,
                 procesado: true,
                 procesando: false,
@@ -208,7 +210,7 @@ export class EscritosServices {
       "message": chat.message
     }
 
-    const obs = this.http.post<any>(`${base}/chat/fisico`, data, {
+    const obs = this.http.post<ChatFisicoDto>(`${base}/chat/fisico`, data, {
       timeout: 5 * 60 * 1000,
       maxRedirects: 5
     });

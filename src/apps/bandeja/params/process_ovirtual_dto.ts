@@ -8,6 +8,7 @@ export interface ProcessOvirtualDto {
     nic: number
     customer_name: string
     customer_id: string
+    address: string
     contact_email: string
     contact_phone: string
     claim_summary: string
@@ -17,6 +18,7 @@ export interface ProcessOvirtualDto {
     raw_text: string
     canal: string
     data_source: string
+    ciudad_departamento: string
     documento_identidad: string
     extraction_method: string
     requires_pdf_processing: boolean
@@ -25,6 +27,7 @@ export interface ProcessOvirtualDto {
     detected_company: string
     claim_category: string
     attachment_type: any
+    rad_open: string
     metadata: {
       input_type: string
       canal: string
@@ -40,6 +43,7 @@ export interface ProcessOvirtualDto {
       nic: number
       customer_name: string
       claim_date: string
+      claim_summary: string
     }
     session_id: string
     execution_id: string
@@ -49,7 +53,7 @@ export interface ProcessOvirtualDto {
       nic: number
       customer_name: string
       customer_id: string
-      address: any
+      address: string
       claim_date: string
       contact_email: string
       contact_phone: string
@@ -81,6 +85,7 @@ export interface ProcessOvirtualDto {
     extraction_data: {
       nic: number
       nombre_usuario: string
+      direccion: string
       email: string
       fecha_reclamo: string
       numero_reclamo: string
@@ -92,6 +97,7 @@ export interface ProcessOvirtualDto {
       nic: number
       customer_name: string
       customer_id: string
+      address: string
       claim_date: string
       contact_email: string
       contact_phone: string
@@ -108,141 +114,95 @@ export interface ProcessOvirtualDto {
       detection_confidence: number
       detection_method: string
       detection_details: string
-      consumption_data_missing: boolean
+      consumption_data: {
+        current_consumption: number
+        previous_consumption: number
+        historical_consumption: Array<number>
+        period_labels: Array<string>
+        reading_previous_series: Array<number>
+        reading_current_series: Array<number>
+        consumption_difference: number
+        retrieved_at: string
+        raw: {
+          datosConsumoMedido: Array<{
+            fechaConsumo: string
+            mesConsumo: string
+            lecturaAnterior: number
+            lecturaActual: number
+            consumoActiva: number
+            consumoReactiva: number
+            consumoActivaPico: number
+            consumoFueraPico: number
+            csmoReactivaPico: number
+            csmoReactivaFueraPico: number
+            potContratada: number
+            tipoLectura: string
+          }>
+          codigoRespuesta: string
+          detalleRespuesta: string
+        }
+      }
+      has_mock_data: boolean
       consumption_source: string
-      requires_manual_input: boolean
-      missing_data_message: string
-      basic_data_missing: boolean
+      consumption_query: {
+        endpoint: string
+        nic: string
+        fechaConsulta: string
+        url: string
+      }
+      basic_data: {
+        numeroServicio: number
+        direccion: string
+        estrato: string
+        estadoContrato: string
+        nombreCliente: any
+        potencia: number
+        fechaInicioServicio: string
+        nombreCircuito: string
+        medidores: Array<string>
+        serviciosNoEnergeticos: Array<{
+          servicioTercero: number
+          tipoServicio: string
+        }>
+        datosCorrespondencia: {
+          nombre: string
+          direccion: string
+          departamento: string
+          municipio: string
+          corregimiento: string
+        }
+      }
       basic_data_source: string
-      debt_data_missing: boolean
+      basic_data_query: {
+        endpoint: string
+        nic: string
+        url: string
+      }
+      debt_data: {
+        deudaVencida: number
+        deudaNoVencida: number
+        totalDeuda: number
+      }
       debt_data_source: string
+      tiene_deuda: boolean
+      tiene_deuda_vencida: boolean
+      debt_data_query: {
+        endpoint: string
+        nic: string
+        url: string
+      }
+      consumption_validation: {
+        is_valid: boolean
+        claim_justified: boolean
+        analysis: string
+        details: {}
+      }
     }
     classification_result: {
       document_type: string
       confidence: number
       classification_successful: boolean
-      metadata: {
-        categoria_principal: string
-        subcategoria: string
-        categoria_id: number
-        tipologia_id: number
-        normativa: string
-        requisito: string
-        requires_data: Array<string>
-        strategy: string
-        match_details: {
-          method: string
-          selected_index: number
-          total_options: number
-          llm_response: string
-        }
-        api_calls: number
-        api_tokens: number
-        empresa: string
-        forced_by_keywords: boolean
-        claim_category: string
-        estado: string
-        agent_name: string
-        processed_at: string
-        rad_open: string
-      }
-      execution_details: {
-        mode: string
-        strategy_used: string
-        confidence_threshold: number
-        rds_match_confidence: number
-        gemini_calls_saved: number
-        forced_by_keywords: boolean
-      }
-      strategy_results: Array<{
-        document_type: string
-        confidence: number
-        metadata: {
-          categoria_principal: string
-          subcategoria: string
-          categoria_id: number
-          tipologia_id: number
-          normativa: string
-          requisito: string
-          requires_data: Array<string>
-          strategy: string
-          match_details: {
-            method: string
-            selected_index: number
-            total_options: number
-            llm_response: string
-          }
-          api_calls: number
-          api_tokens: number
-          empresa: string
-          forced_by_keywords: boolean
-          claim_category: string
-          estado: string
-          agent_name: string
-          processed_at: string
-          rad_open: string
-        }
-        success: boolean
-      }>
-      claim_category: string
-      claim_subcategory: string
-      classification_confidence: number
-      classification_strategy: string
-      classifier_version: string
-      classification_metadata: {
-        categoria_principal: string
-        subcategoria: string
-        categoria_id: number
-        tipologia_id: number
-        normativa: string
-        requisito: string
-        requires_data: Array<string>
-        strategy: string
-        match_details: {
-          method: string
-          selected_index: number
-          total_options: number
-          llm_response: string
-        }
-        api_calls: number
-        api_tokens: number
-        empresa: string
-        forced_by_keywords: boolean
-        claim_category: string
-        estado: string
-        agent_name: string
-        processed_at: string
-        rad_open: string
-      }
-    }
-    claim_subcategory: string
-    classification_confidence: number
-    classification_strategy: string
-    classifier_version: string
-    classification_metadata: {
-      categoria_principal: string
-      subcategoria: string
-      categoria_id: number
-      tipologia_id: number
-      normativa: string
-      requisito: string
-      requires_data: Array<string>
-      strategy: string
-      match_details: {
-        method: string
-        selected_index: number
-        total_options: number
-        llm_response: string
-      }
-      api_calls: number
-      api_tokens: number
-      empresa: string
-      forced_by_keywords: boolean
-      claim_category: string
-      estado: string
-      agent_name: string
-      processed_at: string
-      rad_open: string
+      error_message: string
     }
     decision_result: {
       decision: string
@@ -261,6 +221,7 @@ export interface ProcessOvirtualDto {
       contract_company: string
       contract_query_terms: Array<string>
       tipologia_normativa_used: boolean
+      tipologia_decision_policy: any
     }
     decision: string
     decision_justification: string
@@ -306,6 +267,7 @@ export interface ProcessOvirtualDto {
         nic: number
         customer_name: string
         customer_id: string
+        address: string
         claim_date: string
         contact_email: string
         contact_phone: string
@@ -322,14 +284,89 @@ export interface ProcessOvirtualDto {
         detection_confidence: number
         detection_method: string
         detection_details: string
-        consumption_data_missing: boolean
+        consumption_data: {
+          current_consumption: number
+          previous_consumption: number
+          historical_consumption: Array<number>
+          period_labels: Array<string>
+          reading_previous_series: Array<number>
+          reading_current_series: Array<number>
+          consumption_difference: number
+          retrieved_at: string
+          raw: {
+            datosConsumoMedido: Array<{
+              fechaConsumo: string
+              mesConsumo: string
+              lecturaAnterior: number
+              lecturaActual: number
+              consumoActiva: number
+              consumoReactiva: number
+              consumoActivaPico: number
+              consumoFueraPico: number
+              csmoReactivaPico: number
+              csmoReactivaFueraPico: number
+              potContratada: number
+              tipoLectura: string
+            }>
+            codigoRespuesta: string
+            detalleRespuesta: string
+          }
+        }
+        has_mock_data: boolean
         consumption_source: string
-        requires_manual_input: boolean
-        missing_data_message: string
-        basic_data_missing: boolean
+        consumption_query: {
+          endpoint: string
+          nic: string
+          fechaConsulta: string
+          url: string
+        }
+        basic_data: {
+          numeroServicio: number
+          direccion: string
+          estrato: string
+          estadoContrato: string
+          nombreCliente: any
+          potencia: number
+          fechaInicioServicio: string
+          nombreCircuito: string
+          medidores: Array<string>
+          serviciosNoEnergeticos: Array<{
+            servicioTercero: number
+            tipoServicio: string
+          }>
+          datosCorrespondencia: {
+            nombre: string
+            direccion: string
+            departamento: string
+            municipio: string
+            corregimiento: string
+          }
+        }
         basic_data_source: string
-        debt_data_missing: boolean
+        basic_data_query: {
+          endpoint: string
+          nic: string
+          url: string
+        }
+        debt_data: {
+          deudaVencida: number
+          deudaNoVencida: number
+          totalDeuda: number
+        }
         debt_data_source: string
+        tiene_deuda: boolean
+        tiene_deuda_vencida: boolean
+        debt_data_query: {
+          endpoint: string
+          nic: string
+          url: string
+        }
+        consumption_validation: {
+          is_valid: boolean
+          claim_justified: boolean
+          analysis: string
+          details: {}
+        }
       }
     }
     validation_status: boolean
@@ -358,6 +395,18 @@ export interface ProcessOvirtualDto {
       errors: number
       execution_time: number
     }
+    current_consumption: number
+    previous_consumption: number
+    historical_consumption: Array<number>
+    period_labels: Array<string>
+    consumption_difference: number
+    consumption_source: string
+    nro_medidor: string
+    debt_info: {
+      deudaVencida: number
+      deudaNoVencida: number
+      totalDeuda: number
+    }
     final_output: {
       final_output: any
       output_format: string
@@ -376,12 +425,12 @@ export interface ProcessOvirtualDto {
       output: {
         nic?: number
         customer_name?: string
-        address: any
+        address?: string
         claim_date?: string
         claim_radicado_pqr?: string
         claim_category?: string
-        claim_subcategory?: string
-        classification_confidence?: number
+        claim_subcategory: any
+        classification_confidence: any
         decision?: string
         decision_justification?: string
         is_claim_valid: any
@@ -404,6 +453,9 @@ export interface ProcessOvirtualDto {
         keys?: Array<string>
       }
     }>
+    claim_subcategory: string
+    checklist: Array<string>
+    keywords: Array<string>
   }
   welcome_message: string
   chat_enabled: boolean

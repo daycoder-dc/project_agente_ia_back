@@ -376,45 +376,69 @@ export class BandejaService {
 
         obs.subscribe({
           next: async (res) => {
-              this.logger.debug("(OK) [Modelo IA] - responsed");
-              this.logger.debug("(Waiting) [Chat] - inserting ...");
-
-              const date = new Date();
-      
-              const dataModel = {
-                rol: "model",
-                nombre: "Agente",
-                caso_id: pqrCaso.id,
-                fecha: date.toISOString(),
-                text: res.data.warnings?.join("\n") || "Eh procesado tu anexo."
-              }
-      
+            this.logger.debug("(OK) [Modelo IA] - responsed");
               await this.dts.transaction(async (manager) => {
-                await manager.save(PqrChatEntity, dataModel);
+                this.logger.debug("(Waiting) [Chat] - inserting ...");
 
-                const clasificacion = [
-                  `1. ${res.data.new_processing_data?.claim_category}\n`,
-                  `2. ${res.data.new_processing_data?.claim_subcategory}\n`
-                ].join("");
+                {
+                  const date = new Date();
+                  const dataModel = {
+                    rol: "model",
+                    nombre: "Agente",
+                    caso_id: pqrCaso.id,
+                    fecha: date.toISOString(),
+                    text: res.data.warnings?.join("\n") || "Eh procesado tu anexo."
+                  }
+  
+                  await manager.save(PqrChatEntity, dataModel);
+  
+                  this.logger.debug("(OK) [Chat] - inserted");
+                }
 
-                await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
-                  agente_pclaves: null,
-                  agente_lectura: res.data.new_processing_data?.claim_summary || null,
-                  agente_clasificacion: clasificacion,
-                  agente_decision: res.data.new_processing_data?.decision_justification || null,
-                  agente_session_id: res.data?.session_id || null,
-                  cliente_nombre: res.data.new_processing_data?.customer_name || null,
-                  cliente_nic: res.data.new_processing_data?.nic?.toString() || null,
-                  cliente_direccion: res.data.new_processing_data?.address || null,
-                  cliente_correo: res.data.new_processing_data?.contact_email || null,
-                  procesado: true,
-                  procesando: false,
-                  procesado_error: false
-                });
+                this.logger.debug("(Waiting) [PqrCaso] - updating ...");
+
+                {
+                  const clasificacion = [
+                    `1. ${res.data.new_processing_data?.claim_category}\n`,
+                    `2. ${res.data.new_processing_data?.claim_subcategory}\n`
+                  ].join("");
+  
+                  await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
+                    agente_pclaves: null,
+                    agente_lectura: res.data.new_processing_data?.claim_summary || null,
+                    agente_clasificacion: clasificacion,
+                    agente_decision: res.data.new_processing_data?.decision_justification || null,
+                    agente_session_id: res.data?.session_id || null,
+                    cliente_nombre: res.data.new_processing_data?.customer_name || null,
+                    cliente_nic: res.data.new_processing_data?.nic?.toString() || null,
+                    cliente_direccion: res.data.new_processing_data?.address || null,
+                    cliente_correo: res.data.new_processing_data?.contact_email || null,
+                    procesado: true,
+                    procesando: false,
+                    procesado_error: false
+                  });
+  
+                  this.logger.debug("(OK) [PqrCaso] - updated");
+                }
+
+                this.logger.debug("(Waiting) [Checklist] - updating ...");
+
+                {
+                  const passed_items = res.data.new_processing_data.checklist.filter((item) => /\[PASSED\]$/.test(item))
+                    .map((item) => item.split(":").at(0));
+      
+                  const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
+                    .find({ where: { caso_id: pqrCaso.id } });
+                  
+                  for (const item of historico_checklist) {
+                    if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                      await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+                      this.logger.debug(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
+                    }
+                  }
+                }
               });
       
-            this.logger.debug("(OK) [Chat] - inserted");
-
             this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
           }
         });
