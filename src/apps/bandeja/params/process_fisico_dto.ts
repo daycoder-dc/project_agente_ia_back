@@ -79,8 +79,145 @@ export interface ProcessFisicoDto {
       document_type: string
       confidence: number
       classification_successful: boolean
-      error_message: string
+      metadata: {
+        categoria_principal: string
+        subcategoria: string
+        categoria_id: number
+        tipologia_id: number
+        normativa: string
+        requisito: string
+        requires_data: Array<string>
+        claim_summary: string
+        strategy: string
+        match_details: {
+          method: string
+          selected_index: number
+          total_options: number
+          llm_response: string
+        }
+        api_calls: number
+        api_tokens: number
+        empresa: string
+        decision_policy: string
+        forced_by_keywords: boolean
+        keywords: Array<string>
+        claim_category: string
+        estado: string
+        agent_name: string
+        processed_at: string
+        rad_open: string
+      }
+      execution_details: {
+        mode: string
+        strategy_used: string
+        confidence_threshold: number
+        rds_match_confidence: number
+        gemini_calls_saved: number
+        forced_by_keywords: boolean
+      }
+      strategy_results: Array<{
+        document_type: string
+        confidence: number
+        metadata: {
+          categoria_principal: string
+          subcategoria: string
+          categoria_id: number
+          tipologia_id: number
+          normativa: string
+          requisito: string
+          requires_data: Array<string>
+          claim_summary: string
+          strategy: string
+          match_details: {
+            method: string
+            selected_index: number
+            total_options: number
+            llm_response: string
+          }
+          api_calls: number
+          api_tokens: number
+          empresa: string
+          decision_policy: string
+          forced_by_keywords: boolean
+          keywords: Array<string>
+          claim_category: string
+          estado: string
+          agent_name: string
+          processed_at: string
+          rad_open: string
+        }
+        success: boolean
+      }>
+      claim_category: string
+      claim_subcategory: string
+      keywords: Array<string>
+      classification_confidence: number
+      classification_strategy: string
+      classifier_version: string
+      classification_metadata: {
+        categoria_principal: string
+        subcategoria: string
+        categoria_id: number
+        tipologia_id: number
+        normativa: string
+        requisito: string
+        requires_data: Array<string>
+        claim_summary: string
+        strategy: string
+        match_details: {
+          method: string
+          selected_index: number
+          total_options: number
+          llm_response: string
+        }
+        api_calls: number
+        api_tokens: number
+        empresa: string
+        decision_policy: string
+        forced_by_keywords: boolean
+        keywords: Array<string>
+        claim_category: string
+        estado: string
+        agent_name: string
+        processed_at: string
+        rad_open: string
+      }
+      decision_policy: string
     }
+    claim_subcategory: string
+    classification_confidence: number
+    classification_strategy: string
+    classifier_version: string
+    classification_metadata: {
+      categoria_principal: string
+      subcategoria: string
+      categoria_id: number
+      tipologia_id: number
+      normativa: string
+      requisito: string
+      requires_data: Array<string>
+      claim_summary: string
+      strategy: string
+      match_details: {
+        method: string
+        selected_index: number
+        total_options: number
+        llm_response: string
+      }
+      api_calls: number
+      api_tokens: number
+      empresa: string
+      decision_policy: string
+      forced_by_keywords: boolean
+      keywords: Array<string>
+      claim_category: string
+      estado: string
+      agent_name: string
+      processed_at: string
+      rad_open: string
+    }
+    keywords: Array<string>
+    decision_policy: string
     decision_result: {
       decision: string
       decision_justification: string
@@ -89,11 +226,13 @@ export interface ProcessFisicoDto {
       rules_evaluated: number
       execution_time: number
       contract_citations: Array<{
-        article: string
-        title: string
-        content: string
-        company: string
-        relevance_score: number
+        article?: string
+        title?: string
+        content?: string
+        company?: string
+        relevance_score?: number
+        page?: number
+        context?: string
       }>
       contract_company: string
       contract_query_terms: Array<string>
@@ -101,11 +240,13 @@ export interface ProcessFisicoDto {
       tipologia_decision_policy: any
     }
     contract_citations: Array<{
-      article: string
-      title: string
-      content: string
-      company: string
-      relevance_score: number
+      article?: string
+      title?: string
+      content?: string
+      company?: string
+      relevance_score?: number
+      page?: number
+      context?: string
     }>
     contract_company: string
     contract_query_terms: Array<string>
@@ -170,18 +311,20 @@ export interface ProcessFisicoDto {
         claim_date?: string
         claim_radicado_pqr?: string
         claim_category?: string
-        claim_subcategory: any
-        classification_confidence: any
+        claim_subcategory?: string
+        classification_confidence?: number
         decision?: string
         decision_justification?: string
         is_claim_valid?: boolean
         invalidation_reason: any
         contract_citations?: Array<{
-          article: string
-          title: string
-          content: string
-          company: string
-          relevance_score: number
+          article?: string
+          title?: string
+          content?: string
+          company?: string
+          relevance_score?: number
+          page?: number
+          context?: string
         }>
         validation_status?: boolean
         validation_errors?: Array<any>
@@ -194,9 +337,6 @@ export interface ProcessFisicoDto {
         keys?: Array<string>
       }
     }>
-    claim_subcategory: string
-    checklist: Array<string>
-    keywords: Array<string>
   }
   welcome_message: string
   chat_enabled: boolean

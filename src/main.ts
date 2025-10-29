@@ -111,7 +111,7 @@ async function bootstrap() {
 
   await app.listen(port, host, () => {
     logger.log(`Server is running on http://localhost:${port}`);
-    logger.log(`Swagger is rungging on http://localhost:${port}/api`);
+    logger.log(`Swagger is rungging on http://localhost:${port}/docs`);
   });
 }
 

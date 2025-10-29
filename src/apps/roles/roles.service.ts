@@ -1,5 +1,8 @@
-import { BadRequestException, ForbiddenException,
-  Injectable, InternalServerErrorException } from "@nestjs/common";
+import {
+  BadRequestException, ForbiddenException,
+  HttpException,
+  Injectable, InternalServerErrorException
+} from "@nestjs/common";
 import { RpPermisosEntity } from "./entity/rp_permisos.entity";
 import { OdataService } from "@shared/odata/odata.service";
 import { RpRolesEntity } from "./entity/rp_roles.entity";
@@ -10,10 +13,10 @@ import { DataSource } from "typeorm";
 
 @Injectable()
 export class RolesService {
-  constructor (
+  constructor(
     private readonly dts: DataSource,
     private readonly odataService: OdataService,
-  ) {}
+  ) { }
 
   async findAll() {
     try {
@@ -29,7 +32,7 @@ export class RolesService {
     }
   }
 
-  async findOne(odata:ODataQueryDto) {
+  async findOne(odata: ODataQueryDto) {
     try {
       const query = this.dts.getRepository(RpRolesEntity)
         .createQueryBuilder("rol")
@@ -37,7 +40,7 @@ export class RolesService {
         .where("rol.eliminado = false")
         .andWhere("permisos.eliminado = false");
 
-        return this.odataService.parseQuery(query, odata).getOne();
+      return this.odataService.parseQuery(query, odata).getOne();
     } catch (error) {
       throw new InternalServerErrorException("Ocurrio un error al consultar el rol", {
         cause: error
@@ -46,25 +49,14 @@ export class RolesService {
   }
 
   async create(rol: CrearRolDto, session: Record<string, any>) {
-    const nombre_rol_existe = async () => {
-      try {
-        return await this.dts.getRepository(RpRolesEntity)
-          .existsBy({
-            eliminado: false,
-            nombre: rol.nombre
-          })
-      } catch (error) {
-        throw new InternalServerErrorException("Ocurrio un error al consultar el rol", {
-          cause: error
-        });
-      }
-    }
-
-    if (await nombre_rol_existe()) {
-      throw new ForbiddenException("Ya existe un rol con este nombre");
-    }
-
     try {
+      const roles = await this.dts.getRepository(RpRolesEntity)
+        .find({ where: { eliminado: false } })
+  
+      if (roles.some(it => (new RegExp(`^${rol.nombre.toLowerCase()}$`, "gi")).test(it.nombre))) {
+        throw new BadRequestException("Ya existe otro rol con el mismo nombre");
+      }
+
       await this.dts.transaction(async (transation) => {
         const rol_n = await transation.save(RpRolesEntity, {
           nombre: rol.nombre,
@@ -85,37 +77,32 @@ export class RolesService {
           });
         }
       });
-    } catch (error) {
-      throw new InternalServerErrorException("Ocurrio un error al guardar el rol", {
-        cause: error
-      });
-    }
 
-    return {
-      message: "¡Guardado exitoso!"
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw new HttpException(error.message, error.getStatus(), { cause: error.cause });
+      }
+
+      throw new InternalServerErrorException("Error al guardar el rol", { cause: error });
     }
   }
 
-  async update(rol:EditarRolDto, id: number, session: Record<string, any>) {
-    const rol_existe = async () => {
-      try {
-        return await this.dts.getRepository(RpRolesEntity)
-          .existsBy({
-            eliminado: false,
-            id: id
-          });
-      } catch (error) {
-        throw new InternalServerErrorException(`Ocurrio un error al consultar el rol ${rol.nombre}`,{
-          cause: error
-        });
-      }
-    }
-
-    if (!await rol_existe()) {
-      throw new BadRequestException(`No existe un rol con el ID: ${id}`);
-    }
-
+  async update(rol: EditarRolDto, id: number, session: Record<string, any>) {
     try {
+      const rol_existe = await this.dts.getRepository(RpRolesEntity)
+        .existsBy({ eliminado: false, id: id });
+  
+      if (rol_existe == false) {
+        throw new BadRequestException(`No existe un rol con el ID: ${id}`);
+      }
+
+      const roles = await this.dts.getRepository(RpRolesEntity)
+        .find({ where: { eliminado: false } })
+  
+      if (roles.some(it => (new RegExp(`^${rol.nombre?.toLowerCase()}$`, "gi")).test(it.nombre) && it.id != id) ) {
+        throw new BadRequestException("Ya existe otro rol con el mismo nombre");
+      }
+
       await this.dts.transaction(async (transaction) => {
         const fecha = new Date();
 
@@ -130,9 +117,7 @@ export class RolesService {
         };
 
         if (Object.values(dt_rol).some(it => it != undefined)) {
-          await transaction.update(RpRolesEntity, {
-            id: id
-          }, dt_rol);
+          await transaction.update(RpRolesEntity, { id: id }, dt_rol);
         }
 
         if (rol.permisos) {
@@ -150,7 +135,8 @@ export class RolesService {
               if (Object.values(dt_permiso).some(it => it != undefined)) {
                 await transaction.update(RpPermisosEntity, { id: permiso.id }, dt_permiso);
               }
-            } else {
+            } 
+            else {
               const dt_permiso = {
                 menu_id: permiso?.menu_id,
                 visible: permiso?.visible,
@@ -159,23 +145,26 @@ export class RolesService {
                 p_editar: permiso?.p_editar,
                 p_eliminar: permiso?.p_eliminar
               };
+
               if (dt_permiso?.menu_id != undefined) {
                 await transaction.save(RpPermisosEntity, { rol_id: id, ...dt_permiso });
-              } else {
+              } 
+              else {
                 throw new BadRequestException(`Datos del permiso incompleto`);
               }
             }
           }
         }
       });
-    } catch (error) {
+    } 
+    catch (error) {
+      if (error instanceof HttpException) {
+        throw new HttpException(error.message, error.getStatus(), { cause: error.cause });
+      }
+
       throw new InternalServerErrorException("Ocurrio un error al actualizar el rol", {
         cause: error
       });
-    }
-
-    return {
-      message: "¡Editado exitoso!"
     }
   }
 }
