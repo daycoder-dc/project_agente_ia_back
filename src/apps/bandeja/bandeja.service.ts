@@ -402,12 +402,19 @@ export class BandejaService {
                     `1. ${res.data.new_processing_data?.claim_category}\n`,
                     `2. ${res.data.new_processing_data?.claim_subcategory}\n`
                   ].join("");
+
+                  const findByString = "Decision RDS (Tipología):"
+                  const desicion = res.data?.new_processing_data?.checklist
+                    ?.find((item) => item.startsWith(findByString))
+                    ?.replace(findByString, "")
+                    ?.replace(/\[[A-Z]+\]$/, "")
+                    ?.trim();
   
                   await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
                     agente_pclaves: null,
                     agente_lectura: res.data.new_processing_data?.claim_summary || null,
                     agente_clasificacion: clasificacion,
-                    agente_decision: res.data.new_processing_data?.decision_justification || null,
+                    agente_decision:  desicion || null,
                     agente_session_id: res.data?.session_id || null,
                     cliente_nombre: res.data.new_processing_data?.customer_name || null,
                     cliente_nic: res.data.new_processing_data?.nic?.toString() || null,

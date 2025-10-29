@@ -1,9 +1,11 @@
 import { Inject, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
 import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { ProcessFisicoDto } from "./params/process_fisico_dto";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
 import { ISessionUsuario } from "@app/auth/auth.service";
+import { ChatFisicoDto } from "./params/chat_fisico_dto";
 import { S3_CLIENT } from "@shared/aws-s3/aws-s3.module";
 import { PqrCasoEntity } from "./entity/pqr-caso";
 import { PqrChatEntity } from "./entity/pqr-chat";
@@ -13,8 +15,6 @@ import { ChatDto } from "./params/chat_dto";
 import { DataSource } from "typeorm";
 import { AxiosError } from "axios";
 import FormData from "form-data";
-import { ProcessFisicoDto } from "./params/process_fisico_dto";
-import { ChatFisicoDto } from "./params/chat_fisico_dto";
 
 @Injectable()
 export class EscritosServices {
@@ -124,12 +124,19 @@ export class EscritosServices {
                 `1. ${res.data.processing_data?.claim_category}\n`,
                 `2. ${res.data.processing_data?.claim_subcategory}\n`
               ].join("");
+
+              const findByString = "Decision RDS (Tipología):"
+              const desicion = res.data.checklist
+                ?.find((item) => item.startsWith(findByString))
+                ?.replace(findByString, "")
+                ?.replace(/\[[A-Z]+\]$/, "")
+                ?.trim();
   
               await manager.update(PqrCasoEntity, { id: caso_id }, {
                 agente_pclaves: res.data.processing_data?.keywords.join(",") || null,
                 agente_lectura: res.data.processing_data?.claim_summary || null,
                 agente_clasificacion: clasificacion,
-                agente_decision: res.data.processing_data?.decision_justification || null,
+                agente_decision: desicion || null,
                 agente_session_id: res.data?.session_id || null,
                 cliente_nombre: res.data.processing_data?.customer_name || null,
                 cliente_nic: res.data.processing_data?.nic?.toString() || null,
