@@ -33,13 +33,12 @@ async function bootstrap() {
   const rd_host = configService.get<string>("database.rd.host");
   const rd_port = configService.get<number>("database.rd.port");
   const rd_pass = configService.get<string>("database.rd.pass");
-  const logger = app.get(Logger);
 
   if (env != "dev") {
     app.set("trust proxy", 1);
   }
 
-  app.useLogger(logger);
+  app.useLogger(app.get(Logger));
   app.useGlobalInterceptors(new LoggerErrorInterceptor());
   app.enableVersioning({ type: VersioningType.URI });
   app.useGlobalFilters(new HttpExceptionFilter());
@@ -110,8 +109,8 @@ async function bootstrap() {
   });
 
   await app.listen(port, host, () => {
-    logger.log(`Server is running on http://localhost:${port}`);
-    logger.log(`Swagger is rungging on http://localhost:${port}/docs`);
+    console.log(`Swagger is rungging on http://localhost:${port}/docs 🚀`);
+    console.log(`Server is running on http://localhost:${port} 🚀`);
   });
 }
 

@@ -55,4 +55,10 @@ export class BandejaController {
   async get_chat(@Query("caso_id") caso_id: number) {
     return this.service.get_chat(caso_id);
   }
+
+  @ApiExcludeEndpoint()
+  @Get("word-download")
+  async word_download(@Query("path") path: string) {
+    return this.service.word_download(path);
+  }
 }

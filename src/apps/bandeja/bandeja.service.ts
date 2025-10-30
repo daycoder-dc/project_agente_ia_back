@@ -1,5 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, 
-  Inject, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
+  Inject, Injectable, InternalServerErrorException, Logger, StreamableFile} from "@nestjs/common";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
 import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
@@ -21,6 +21,8 @@ import { PqrCasoEntity } from "./entity/pqr-caso";
 import { ConfigService } from "@nestjs/config";
 import { HttpService } from "@nestjs/axios";
 import { ChatDto } from "./params/chat_dto";
+import { randomUUID } from "node:crypto";
+import { lastValueFrom } from "rxjs";
 import { DataSource } from "typeorm";
 import { AxiosError } from "axios";
 import { Response } from "express";
@@ -158,10 +160,9 @@ export class BandejaService {
           });
 
           this.logger.debug("(OK) [Pqr] inserted");
-          
-          {
-            this.logger.debug("(Wating) [Historico] inserting ...");
+          this.logger.debug("(Wating) [Historico] inserting ...");
 
+          {
             switch (caso.estado_id) {
               case pqrEstado["Pendiente pdf. PQR"]:
                 await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEstado['Pendiente Procesar'] });
@@ -180,9 +181,9 @@ export class BandejaService {
             this.logger.debug("(OK) [Historico] inserted");
           }
 
-          {
-            this.logger.debug("(Waiting) [Checklist] inserting ...");
+          this.logger.debug("(Waiting) [Checklist] inserting ...");
 
+          {
             const items = [
               "Nombre del reclamante", "NIC", "Correo electrónico", 
               "Dirección fisíca", "Ortografía", "Sintaxis", "Texo legal"
@@ -623,6 +624,10 @@ export class BandejaService {
 
       const { Body, ContentType, ContentDisposition } = await this.s3.send(command);
 
+      if (!Body) {
+        throw new InternalServerErrorException("No se encontró el archivo");
+      }
+
       if (ContentType) {
         res.setHeader("Content-Type", ContentType);
       }
@@ -631,12 +636,54 @@ export class BandejaService {
         res.setHeader("Content-Disposition", ContentDisposition);
       }
 
+      const buffer = await Body.transformToByteArray();
+      res.send(buffer);
+    }
+    catch (error) {
+      throw new InternalServerErrorException(error?.toString(), { cause: error });
+    }
+  }
+
+  async word_download(file_path: string) {
+    try {
+      const access = Buffer.from(decodeURIComponent(file_path), "base64").toString("utf8");
+
+      this.logger.debug("(OK) access - getter: %s", access);
+      this.logger.debug("(Waiting) s3 - download file ...");
+
+      const command = new GetObjectCommand({
+        Bucket: this.config.get<string>("s3.bucket")!,
+        Key: access
+      });
+
+      const { Body } = await this.s3.send(command);
+
       if (!Body) {
         throw new InternalServerErrorException("No se encontró el archivo");
       }
 
+      this.logger.debug("(OK) s3 - download file");
+      this.logger.debug("(Waiting) file - converting ...");
+
       const buffer = await Body.transformToByteArray();
-      res.send(buffer);
+      const uuid = randomUUID();
+
+      const form = new FormData();
+      form.append("file", Buffer.from(buffer), { filename: `${uuid}.pdf`, contentType: "application/pdf" });
+
+      const pdf_convert_service = await lastValueFrom(
+        this.http.post("http://localhost:3201/convert", form, { 
+          headers: form.getHeaders(),
+          responseType: "arraybuffer"
+        })
+      );
+
+      this.logger.debug("(OK) file - converting");
+
+      return new StreamableFile(Buffer.from(pdf_convert_service.data), {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        disposition: `attachment; filename="${access.split("/").at(-1)?.replace(".pdf", ".docx")}"`
+      });
     }
     catch (error) {
       throw new InternalServerErrorException(error?.toString(), { cause: error });
