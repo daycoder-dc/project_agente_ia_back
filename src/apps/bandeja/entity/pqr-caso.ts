@@ -86,7 +86,7 @@ export class PqrCasoEntity {
   @OneToMany("PqrChecklistEntity", (rel: PqrChecklistEntity) => rel.caso)
   checklist: PqrChecklistEntity[];
 
-  @OneToOne(() => PqrUnificadaEntity)
-  @JoinColumn({ name: "origen_id"})
+  @OneToOne(() => PqrUnificadaEntity, { createForeignKeyConstraints: false })
+  @JoinColumn({ name: "origen_id" })
   origen: PqrUnificadaEntity;
 }

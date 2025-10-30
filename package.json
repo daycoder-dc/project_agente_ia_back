@@ -9,12 +9,7 @@
     "build": "nest build",
     "start": "nest start --env-file .env",
     "dev": "nest start --env-file .env --watch",
-    "deploy": "docker compose up -d",
-    "deploy:nginx": "docker compose up -d nginx",
-    "reg:certbot": "docker compose run --rm certbot certonly --webroot --webroot-path=/var/www/certbot -d mi.dominio.com --email=mi-eamil@email.com --agree-tos --no-eff-email --non-interactive",
-    "ren:certbot": "docker compose run --rm certbot renew --cert-name mi.dominio.com",
-    "reload:nginx": "docker exec nginx nginx -s reload",
-    "cert:certbot": "docker compose run --rm certbot certificates"
+    "pdf_convert:start": "uvicorn servers.pdf_convert_server:app --host 127.0.0.1 --port 3201"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.911.0",

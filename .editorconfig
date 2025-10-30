@@ -12,6 +12,11 @@ quote_type = single
 ij_typescript_use_double_quotes = false
 trim_trailing_whitespace = false
 
+[*.py]
+quote_type = single
+indent_style = tab
+indent_size = 4
+
 [*.md]
 max_line_length = off
 trim_trailing_whitespace = false
