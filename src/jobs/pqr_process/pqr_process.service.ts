@@ -1,0 +1,322 @@
+import { ProcessOvirtualDto } from "@app/bandeja/params/process_ovirtual_dto";
+import { ProcessVerbalesDto } from "@app/bandeja/params/process_verbales_dto";
+import { PqrChecklistEntity } from "@app/bandeja/entity/pqr-checklist";
+import { PqrHistorialEntity } from "@app/bandeja/entity/pqr-historial";
+import { PqrChatEntity } from "@app/bandeja/entity/pqr-chat";
+import { PqrCasoEntity } from "@app/bandeja/entity/pqr-caso";
+import { Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { HttpService } from "@nestjs/axios";
+import { Cron } from "@nestjs/schedule";
+import { DataSource } from "typeorm";
+
+const PENDIENTE_PROCESAR = 2;
+const PROCESADO_CLASIFICADO = 3;
+const CARTA_PROYECTADA = 8;
+
+@Injectable()
+export class PqrProcessService {
+  constructor(
+    private readonly dts: DataSource,
+    private readonly config: ConfigService,
+    private readonly http: HttpService,
+  ) {}
+
+  private readonly logger = new Logger(PqrProcessService.name);
+
+  /**
+   *  * * * * * *
+      | | | | | |
+      | | | | | day of week
+      | | | | months
+      | | | day of month
+      | | hours
+      | minutes
+      seconds
+   */
+  @Cron("0 * 6-18 * * 1-5")
+  async handleCron() {
+    const items = [
+      "Nombre del reclamante", "NIC", "Correo electrónico", 
+      "Dirección fisíca", "Ortografía", "Sintaxis", "Texo legal"
+    ];
+
+    const query = await this.dts.query<any[]>(`
+      select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion 
+      from data_general.pqr_unificada pu
+      left join data_general.registros_ov_s3 rov on rov.numero_reclamo_sgc = pu.rad_open
+      where not exists (select 1 from hla_adm.pqr_caso pc where pc.origen_id = pu.id) 
+      and (pu.verbales = true or pu.oficina_virtual = true) and 
+      (pu.tabla_origen = 'mercurio_afinia_pendientes' or pu.tabla_origen = 'mercurio_afinia_verbales')
+      order by pu.fecha_radicacion desc limit 1;
+    `);
+
+    for (const item of query) {
+      this.logger.debug(`[info] rad open: ${item.rad_open} -- procesando ...`);
+
+      const current_time = new Date();
+      const is_ov = item.oficina_virtual == true;
+
+      await this.dts.transaction(async (manager) => {
+        /** registro del caso pqr */
+        const caso = await manager.save(PqrCasoEntity, {
+          pqr_cargada: is_ov,
+          pqr_archivo_nombre: is_ov ? item?.nombre_archivo : null,
+          pqr_archivo_ruta: is_ov ? item?.clave_s3 : null,
+          pqr_archivo_tipo: is_ov ? 'application/pdf' : null,
+          origen_id: item.id,
+          procesando: true,
+          estado_id: PENDIENTE_PROCESAR
+        });
+
+        {
+          /** registro del historial de estado */
+          await manager.save(PqrHistorialEntity, { 
+            caso_id: caso.id, estado_id: PENDIENTE_PROCESAR, 
+            marcado: true,
+            fecha_marcado: current_time.toISOString()
+          });
+        
+          await manager.save(PqrHistorialEntity, { 
+            caso_id: caso.id, 
+            estado_id: PROCESADO_CLASIFICADO
+          });
+          
+          await manager.save(PqrHistorialEntity, { 
+            caso_id: caso.id, 
+            estado_id: CARTA_PROYECTADA 
+          });
+        }
+
+        /** registro del checklist */
+        for (const descripcion of items) {
+          await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
+        }
+
+        this.logger.debug(`[info] rad open: ${item.rad_open} -- Agente IA`);
+        
+        if (item.verbales == true) {
+          this.process_verbales(item.rad_open, caso.id);
+        }
+  
+        if (item.oficina_virtual == true) {
+          this.process_ov(item.rad_open, caso.id);
+        }
+      });
+    }
+  }
+
+  private process_verbales(rad_open:string, caso_id: number) {
+    const base = this.config.get<string>("agente.endpoint");
+    const data = { "rad_open": rad_open, "session_id": "" };
+
+    const obs = this.http.post<ProcessVerbalesDto>(`${base}/process/verbales`, data, {
+      timeout: 5 * 60 * 1000,
+      maxRedirects: 5
+    });
+
+    obs.subscribe({
+      next: async (res) => {
+        if (res.data?.processing_data) {
+          this.dts.transaction(async (manager) => {
+            const current_time = new Date();
+
+            /** registro del chat de bienvenida */
+            await manager.save(PqrChatEntity, {
+              rol: "model",
+              nombre: "Agente",
+              caso_id: caso_id,
+              fecha: current_time.toISOString(),
+              text: res.data?.welcome_message
+            });
+
+            /** actualiza el historial de casos */
+            await manager.update(PqrHistorialEntity, { 
+              caso_id: caso_id, 
+              estado_id: PROCESADO_CLASIFICADO
+            }, { marcado: true, fecha_marcado: current_time.toISOString() });
+
+            /** actualiza el checklist */
+            {
+              const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
+                .map((item) => item.split(":").at(0));
+  
+              const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
+                .find({ where: { caso_id: caso_id } });
+  
+              for (const item of historico_checklist) {
+                if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                  await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+                }
+              }
+            }
+
+            /** actualiza el pqr */
+            {
+              const clasificacion = [
+                `1. ${res.data.processing_data?.claim_category}\n`,
+                `2. ${res.data.processing_data?.claim_subcategory}\n`
+              ].join("");
+
+              const findByString = "Decision RDS (Tipología):"
+              const desicion = res.data.checklist
+                ?.find((item) => item.startsWith(findByString))
+                ?.replace(findByString, "")
+                ?.replace(/\[[A-Z]+\]$/, "")
+                ?.trim();
+
+              await manager.update(PqrCasoEntity, { id: caso_id }, {
+                agente_pclaves: res.data.processing_data?.keywords?.join(",") || null,
+                agente_lectura: res.data.processing_data?.claim_summary || null,
+                agente_clasificacion: clasificacion,
+                agente_decision: desicion || null,
+                agente_session_id: res.data?.session_id || null,
+                cliente_nombre: res.data.processing_data?.customer_name || null,
+                cliente_nic: res.data.processing_data?.nic?.toString() || null,
+                cliente_direccion: res.data.processing_data?.address || null,
+                cliente_correo: res.data.processing_data?.contact_email || null,
+                procesado: true,
+                procesando: false,
+                procesado_error: false,
+                estado_id: PROCESADO_CLASIFICADO
+              });
+            }
+
+            this.logger.debug(`[OK] rad open: ${rad_open} -- procesado - clasificado`);
+
+            this.carta_proyectada(rad_open, caso_id);
+          });
+        }
+      },
+      error: (error) => {
+        this.dts.transaction(async (manager) => {
+          await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
+        });
+
+        this.logger.debug(`[Error] rad open: ${rad_open} - verbales -- ${error.response?.data["detail"]}`);
+      }
+    });
+  }
+
+  private process_ov(rad_open:string, caso_id: number) {
+    const base = this.config.get<string>("agente.endpoint");
+    const data = { "rad_open": rad_open, "session_id": "" };
+
+    const obs = this.http.post<ProcessOvirtualDto>(`${base}/process/ov`, data, {
+      timeout: 5 * 60 * 1000,
+      maxRedirects: 5
+    });
+
+    obs.subscribe({
+      next: async (res) => {
+        if (res.data?.processing_data) {
+          this.dts.transaction(async (manager) => {
+            const current_time = new Date();
+
+            /** registro del chat de bienvenida */
+            await manager.save(PqrChatEntity, {
+              rol: "model",
+              nombre: "Agente",
+              caso_id: caso_id,
+              fecha: current_time.toISOString(),
+              text: res.data?.welcome_message
+            });
+
+            /** actualiza el historial de casos */
+            await manager.update(PqrHistorialEntity, { 
+              caso_id: caso_id, 
+              estado_id: PROCESADO_CLASIFICADO
+            }, { marcado: true, fecha_marcado: current_time.toISOString() });
+
+            /** actualiza el checklist */
+            {
+              const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
+                .map((item) => item.split(":").at(0));
+  
+              const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
+                .find({ where: { caso_id: caso_id } });
+  
+              for (const item of historico_checklist) {
+                if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                  await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+                }
+              }
+            }
+
+            /** actualiza el pqr */
+            {
+              const clasificacion = [
+                `1. ${res.data.processing_data?.claim_category}\n`,
+                `2. ${res.data.processing_data?.claim_subcategory}\n`
+              ].join("");
+
+              const findByString = "Decision RDS (Tipología):"
+              const desicion = res.data.checklist
+                ?.find((item) => item.startsWith(findByString))
+                ?.replace(findByString, "")
+                ?.replace(/\[[A-Z]+\]$/, "")
+                ?.trim();
+
+              await manager.update(PqrCasoEntity, { id: caso_id }, {
+                agente_pclaves: res.data.processing_data?.keywords?.join(",") || null,
+                agente_lectura: res.data.processing_data?.claim_summary || null,
+                agente_clasificacion: clasificacion,
+                agente_decision: desicion || null,
+                agente_session_id: res.data?.session_id || null,
+                cliente_nombre: res.data.processing_data?.customer_name || null,
+                cliente_nic: res.data.processing_data?.nic?.toString() || null,
+                cliente_direccion: res.data.processing_data?.address || null,
+                cliente_correo: res.data.processing_data?.contact_email || null,
+                procesado: true,
+                procesando: false,
+                procesado_error: false,
+                estado_id: PROCESADO_CLASIFICADO
+              });
+            }
+
+            this.logger.debug(`[OK] rad open: ${rad_open} -- procesado - clasificado`);
+
+            this.carta_proyectada(rad_open, caso_id);
+          });
+        }
+      },
+      error: (error) => {
+        this.dts.transaction(async (manager) => {
+          await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
+        });
+
+        this.logger.debug(`[Error] rad open: ${rad_open} -- OV - ${error.response?.data["detail"]}`);
+      }
+    });
+  }
+
+  private async carta_proyectada(rad_open:string, caso_id: number) {
+    const pqr_caso = await this.dts.getRepository(PqrCasoEntity)
+      .createQueryBuilder("pqr")
+      .leftJoinAndSelect("pqr.origen", "origen")
+      .leftJoinAndSelect("origen.registro_carta", "registro_carta")
+      .where("pqr.eliminado = false and pqr.id = :caso_id", { caso_id })
+      .getOne();
+
+    if (pqr_caso && pqr_caso.estado_id == PROCESADO_CLASIFICADO) {
+      const carta_ruta = pqr_caso.origen?.registro_carta?.clave_s3 || null;
+      const current_time = new Date();
+
+      if (carta_ruta) {
+        await this.dts.transaction(async (manager) => {
+          await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
+            estado_id: CARTA_PROYECTADA,
+            carta_url: carta_ruta
+          });
+
+          await manager.update(PqrHistorialEntity, { 
+            caso_id: pqr_caso.id, 
+            estado_id: CARTA_PROYECTADA
+          }, { marcado: true, fecha_marcado: current_time.toISOString() });
+
+          this.logger.debug(`[OK] rad open: ${rad_open} - carta proyectada`);
+        });
+      }
+    }
+  }
+}

@@ -28,7 +28,8 @@
       "@guards/*": ["./src/guards/*"],
       "@type/*": ["./src/apps/menus/types/*"],
       "@shared/*": ["./src/shared/*"],
-      "@service/*": ["./src/services/*"]
+      "@service/*": ["./src/services/*"],
+      "@jobs/*": ["./src/jobs/*"]
     }
   }
 }
