@@ -1,5 +1,5 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { IsInt } from "class-validator";
+import { IsArray, IsInt, IsNotEmpty } from "class-validator";
 
 @ApiSchema({ name: "BandejaResponse" })
 export class BandejaDto {
@@ -179,9 +179,9 @@ export class BandejaPqrInfoDto {
   } []
 }
 
-@ApiSchema({ name: "BandejaCasoIds" })
-export class BandejaCasoIds {
-  @ApiProperty({ type: "array", items: { type: "number" }})
+export class BandejaCasosIds {
+  @IsNotEmpty()
+  @IsArray()
   @IsInt({ each: true })
-  caso_ids: number[];
+  casos_ids: number[];
 }

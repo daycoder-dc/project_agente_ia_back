@@ -1,10 +1,10 @@
 import { BadRequestException, HttpException, HttpStatus, 
   Inject, Injectable, InternalServerErrorException, Logger, StreamableFile} from "@nestjs/common";
+import { BandejaCasosIds, BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
 import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
 import { DYNAMO_CLIENT } from "@shared/aws-dynamo/aws-dynamo.module";
-import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
 import { PqrUnificadaEntity } from "./entity/pqr_unificada";
@@ -683,6 +683,21 @@ export class BandejaService {
       return new StreamableFile(Buffer.from(pdf_convert_service.data), {
         type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         disposition: `attachment; filename="${access.split("/").at(-1)?.replace(".pdf", ".docx")}"`
+      });
+    }
+    catch (error) {
+      throw new InternalServerErrorException(error?.toString(), { cause: error });
+    }
+  }
+
+  async download_zip(casos_ids: BandejaCasosIds) {
+    try {
+
+      console.log("Casos Ids: ", casos_ids);
+
+      return new StreamableFile(Buffer.from([0]), {
+        type: "application/zip",
+        disposition: `attachment; filename="archivo_${this.timeStamp()}.zip"`
       });
     }
     catch (error) {
