@@ -25,16 +25,9 @@ export class PqrProcessService {
   private readonly logger = new Logger(PqrProcessService.name);
 
   /**
-   *  * * * * * *
-      | | | | | |
-      | | | | | day of week
-      | | | | months
-      | | | day of month
-      | | hours
-      | minutes
-      seconds
-   */
-  @Cron("0 * 6-18 * * 1-5")
+    * Ejecuta cada minuto
+  */
+  @Cron("0 * * * * *", { timeZone: "America/Bogota" })
   async handleCron() {
     const items = [
       "Nombre del reclamante", "NIC", "Correo electrónico", 
@@ -46,8 +39,8 @@ export class PqrProcessService {
       from data_general.pqr_unificada pu
       left join data_general.registros_ov_s3 rov on rov.numero_reclamo_sgc = pu.rad_open
       where not exists (select 1 from hla_adm.pqr_caso pc where pc.origen_id = pu.id) 
-      and (pu.verbales = true or pu.oficina_virtual = true) and 
-      (pu.tabla_origen = 'mercurio_afinia_pendientes' or pu.tabla_origen = 'mercurio_afinia_verbales')
+      and (pu.verbales = true or pu.oficina_virtual = true) 
+      and pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales') and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')
       order by pu.fecha_radicacion desc limit 1;
     `);
 
@@ -104,6 +97,55 @@ export class PqrProcessService {
         }
       });
     }
+  }
+
+  /**
+    * Ejecuta una vez al día a las 6:00 a.m.
+  */
+  @Cron("0 0 6 * * *", { timeZone: "America/Bogota" })
+  async health_cron() {
+    /** limpieza de los caso que quedaron en estado procesando */
+    {
+      this.logger.debug("(Waiting) [procesando] - deleting ...");
+
+      await this.dts.query(`
+        delete from hla_adm.pqr_caso pc 
+        where pc.procesando = true and pc.fecha_systema < now();  
+      `);
+
+      this.logger.debug("(OK) [procesando] - deleted");
+    }
+
+    /** limpieza de los caso que quedaron en estado procesado error */
+    {
+      this.logger.debug("(Waiting) [procesado error] - deleting ...");
+
+      await this.dts.query(`
+        delete from hla_adm.pqr_caso pc 
+        where pc.procesado_error = true;
+      `);
+
+      this.logger.debug("(OK) [procesado error] - deleted");
+    }
+  }
+
+  /**
+   * Ejecuta cada hora
+   */
+  @Cron("0 0 * * * *", { timeZone: "America/Bogota" })
+  async handle_carta_proyectada() {
+    const query = await this.dts.query<any[]>(`
+      select pc.id, pu.rad_open from hla_adm.pqr_caso pc 
+      inner join data_general.pqr_unificada pu on pu.id = pc.origen_id
+      inner join data_general.registros_response_s3 rrs on rrs.numero_reclamo_sgc = pu.rad_open
+      where pc.estado_id = 3 order by pc.fecha_systema asc;
+    `);
+
+    for (const item of query) {
+      await this.carta_proyectada(item.rad_open, item.id);
+    }
+
+    this.logger.debug(`[OK] cartas proyectada - ${query.length}`);
   }
 
   private process_verbales(rad_open:string, caso_id: number) {

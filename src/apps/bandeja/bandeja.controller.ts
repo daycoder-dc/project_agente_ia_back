@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Res, Session, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query, Res, Session, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiExcludeEndpoint, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -60,5 +60,11 @@ export class BandejaController {
   @Get("word-download")
   async word_download(@Query("path") path: string) {
     return this.service.word_download(path);
+  }
+
+  @ApiExcludeEndpoint()
+  @Get("download-zip")
+  async download_zip() {
+    
   }
 }
