@@ -21,7 +21,7 @@ export class PqrChecklistEntity {
   @Column({ type: "timestamptz", nullable: true, default: () => "CURRENT_TIMESTAMP" })
   fecha_sistema: string;
 
-  @ManyToOne(() => PqrCasoEntity)
+  @ManyToOne(() => PqrCasoEntity, { onDelete: "CASCADE" })
   @JoinColumn({ name: "caso_id" })
   caso: PqrCasoEntity;
 }

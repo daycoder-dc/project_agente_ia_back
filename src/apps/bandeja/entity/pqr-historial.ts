@@ -1,6 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
-import { PqrCasoEntity } from "./pqr-caso";
 import { PqrEstadoEntity } from "./pqr-estado";
+import { PqrCasoEntity } from "./pqr-caso";
 
 @Entity({ schema: "hla_adm", name: "pqr_historial" })
 export class PqrHistorialEntity {
@@ -25,7 +25,7 @@ export class PqrHistorialEntity {
   @Column({ type: "timestamptz", default: () => "CURRENT_TIMESTAMP" })
   fecha_sistema: string;
 
-  @ManyToOne(() => PqrCasoEntity)
+  @ManyToOne(() => PqrCasoEntity, { onDelete: "CASCADE" })
   @JoinColumn({ name: "caso_id" })
   caso: PqrCasoEntity;
 

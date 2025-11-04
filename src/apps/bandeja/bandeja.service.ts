@@ -66,8 +66,8 @@ export class BandejaService {
 
     const proyecto = session.proyecto.nombre;
     const filtro_tabla: Record<string, string> = {
-      "Afinia": "pu.tabla_origen = 'mercurio_afinia_pendientes' or pu.tabla_origen = 'mercurio_afinia_verbales'",
-      "Aire": "pu.tabla_origen = 'mercurio_aire_pendientes'"
+      "Afinia": "pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales') and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')",
+      "Aire": "pu.tabla_origen = 'mercurio_aire_pendientes' and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')"
     };
 
     const pqrUnificadaRepo = this.dts.getRepository(PqrUnificadaEntity);
