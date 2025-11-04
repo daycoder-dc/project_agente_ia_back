@@ -45,7 +45,7 @@ export class PqrProcessService {
     `);
 
     for (const item of query) {
-      this.logger.debug(`[info] rad open: ${item.rad_open} -- procesando ...`);
+      this.logger.log(`[info] rad open: ${item.rad_open} -- pendiente procesar`);
 
       const current_time = new Date();
       const is_ov = item.oficina_virtual == true;
@@ -86,8 +86,6 @@ export class PqrProcessService {
           await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
         }
 
-        this.logger.debug(`[info] rad open: ${item.rad_open} -- Agente IA`);
-        
         if (item.verbales == true) {
           this.process_verbales(item.rad_open, caso.id);
         }
@@ -145,7 +143,7 @@ export class PqrProcessService {
       await this.carta_proyectada(item.rad_open, item.id);
     }
 
-    this.logger.debug(`[OK] cartas proyectada - ${query.length}`);
+    this.logger.log(`[OK] cartas proyectada - ${query.length}`);
   }
 
   private process_verbales(rad_open:string, caso_id: number) {
@@ -224,7 +222,7 @@ export class PqrProcessService {
               });
             }
 
-            this.logger.debug(`[OK] rad open: ${rad_open} -- procesado - clasificado`);
+            this.logger.log(`[OK] rad open: ${rad_open} -- procesado - clasificado`);
 
             this.carta_proyectada(rad_open, caso_id);
           });
@@ -235,7 +233,7 @@ export class PqrProcessService {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
         });
 
-        this.logger.debug(`[Error] rad open: ${rad_open} - verbales -- ${error.response?.data["detail"]}`);
+        this.logger.error(`[Error] rad open: ${rad_open} - verbales -- ${error.response?.data["detail"]}`);
       }
     });
   }
@@ -316,7 +314,7 @@ export class PqrProcessService {
               });
             }
 
-            this.logger.debug(`[OK] rad open: ${rad_open} -- procesado - clasificado`);
+            this.logger.log(`[OK] rad open: ${rad_open} -- procesado - clasificado`);
 
             this.carta_proyectada(rad_open, caso_id);
           });
@@ -327,7 +325,7 @@ export class PqrProcessService {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
         });
 
-        this.logger.debug(`[Error] rad open: ${rad_open} -- OV - ${error.response?.data["detail"]}`);
+        this.logger.error(`[Error] rad open: ${rad_open} -- OV - ${error.response?.data["detail"]}`);
       }
     });
   }
@@ -356,7 +354,7 @@ export class PqrProcessService {
             estado_id: CARTA_PROYECTADA
           }, { marcado: true, fecha_marcado: current_time.toISOString() });
 
-          this.logger.debug(`[OK] rad open: ${rad_open} - carta proyectada`);
+          this.logger.log(`[OK] rad open: ${rad_open} - carta proyectada`);
         });
       }
     }
