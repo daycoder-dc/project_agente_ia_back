@@ -23,12 +23,18 @@ export class PqrProcessService {
   ) {}
 
   private readonly logger = new Logger(PqrProcessService.name);
+  private isHealthCronRunning = false;
 
   /**
     * Ejecuta cada minuto
   */
-  @Cron("0 * * * * *", { timeZone: "America/Bogota" })
-  async handleCron() {
+  @Cron("0 * * * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
+  async casos_pendientes() {
+    if (this.isHealthCronRunning == true) {
+      this.logger.log(`(casos_pendientes) está deshabilitado`);
+      return;
+    }
+
     const items = [
       "Nombre del reclamante", "NIC", "Correo electrónico", 
       "Dirección fisíca", "Ortografía", "Sintaxis", "Texo legal"
@@ -98,40 +104,40 @@ export class PqrProcessService {
   }
 
   /**
-    * Ejecuta una vez al día a las 6:00 a.m.
+    * Ejecuta una vez al día a las 5:00 a.m.
   */
-  @Cron("0 0 6 * * *", { timeZone: "America/Bogota" })
-  async health_cron() {
-    /** limpieza de los caso que quedaron en estado procesando */
-    {
-      this.logger.debug("(Waiting) [procesando] - deleting ...");
+  @Cron("0 0 5 * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
+  async caso_pqr_clean() {
+    this.isHealthCronRunning = true;
 
+    try {
+      /** limpieza de los caso que quedaron en estado procesando y procesado error */  
       await this.dts.query(`
         delete from hla_adm.pqr_caso pc 
         where pc.procesando = true and pc.fecha_systema < now();  
       `);
-
-      this.logger.debug("(OK) [procesando] - deleted");
-    }
-
-    /** limpieza de los caso que quedaron en estado procesado error */
-    {
-      this.logger.debug("(Waiting) [procesado error] - deleting ...");
-
+  
+      this.logger.log("(caso_pqr_clean) casos en procesando - eliminados");
+  
       await this.dts.query(`
         delete from hla_adm.pqr_caso pc 
         where pc.procesado_error = true;
       `);
-
-      this.logger.debug("(OK) [procesado error] - deleted");
+  
+      this.logger.log("(caso_pqr_clean) casos en procesado error - eliminados");
     }
+    catch (error) {
+      this.logger.error(`(caso_pqr_clean): ${error?.toString()}`);
+    }
+
+    this.isHealthCronRunning = false;
   }
 
   /**
    * Ejecuta cada hora
    */
-  @Cron("0 0 * * * *", { timeZone: "America/Bogota" })
-  async handle_carta_proyectada() {
+  @Cron("0 0 * * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
+  async casos_carta_proyectada() {
     const query = await this.dts.query<any[]>(`
       select pc.id, pu.rad_open from hla_adm.pqr_caso pc 
       inner join data_general.pqr_unificada pu on pu.id = pc.origen_id
@@ -143,7 +149,7 @@ export class PqrProcessService {
       await this.carta_proyectada(item.rad_open, item.id);
     }
 
-    this.logger.log(`[OK] cartas proyectada - ${query.length}`);
+    this.logger.log(`(casos_carta_proyectada): total - ${query.length}`);
   }
 
   private process_verbales(rad_open:string, caso_id: number) {

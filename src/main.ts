@@ -109,8 +109,26 @@ async function bootstrap() {
   });
 
   await app.listen(port, host, () => {
-    console.log(`Swagger is rungging on http://localhost:${port}/docs 🚀`);
-    console.log(`Server is running on http://localhost:${port} 🚀`);
+    console.clear();
+    // Encabezado
+    console.log('\x1b[41m\x1b[97m ✨✨✨  Bienvenido  ✨✨✨ \x1b[0m\n');
+
+    // ASCII del logo principal
+    console.log('\x1b[34m'); // Azul
+    console.log('██╗  ██╗██╗      █████╗ ');
+    console.log('██║  ██║██║     ██╔══██╗');
+    console.log('███████║██║     ███████║');
+    console.log('██╔══██║██║     ██╔══██║');
+    console.log('██║  ██║███████╗██║  ██║');
+    console.log('╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝');
+    console.log('\x1b[0m');
+
+    // Descripción
+    console.log('\n🚀  \x1b[95mPlataforma IA para tus PQRS - HLA\x1b[0m  🚀');
+    console.log('\x1b[3m\x1b[32mAutomatización + Soporte + Inteligencia\x1b[0m\n');
+    console.log(`🚀  Server is running on \x1b[36mhttp://localhost:${port}\x1b[0m`);
+    console.log(`🧾  Swagger is available at \x1b[36mhttp://localhost:${port}/docs\x1b[0m`);
+    console.log('\n✨ Powered by NestJS — because decorators make life easier ✨\n');
   });
 }
 
