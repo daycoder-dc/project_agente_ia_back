@@ -1,10 +1,10 @@
 import { BadRequestException, HttpException, HttpStatus, 
   Inject, Injectable, InternalServerErrorException, Logger, StreamableFile} from "@nestjs/common";
-import { BandejaCasosIds, BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
 import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
 import { DYNAMO_CLIENT } from "@shared/aws-dynamo/aws-dynamo.module";
+import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
 import { PqrUnificadaEntity } from "./entity/pqr_unificada";
@@ -21,12 +21,14 @@ import { PqrCasoEntity } from "./entity/pqr-caso";
 import { ConfigService } from "@nestjs/config";
 import { HttpService } from "@nestjs/axios";
 import { ChatDto } from "./params/chat_dto";
+import { PassThrough } from "node:stream";
 import { randomUUID } from "node:crypto";
 import { lastValueFrom } from "rxjs";
 import { DataSource } from "typeorm";
 import { AxiosError } from "axios";
 import { Response } from "express";
 import FormData from "form-data";
+import archiver from "archiver";
 
 @Injectable()
 export class BandejaService {
@@ -474,12 +476,13 @@ export class BandejaService {
     }
   }
 
-  async download_report(session: ISessionUsuario, res: Response) {
+  async download_xlsx(session: ISessionUsuario) {
     try {
       const data = await this.findAll(session);
+      const stream = new PassThrough();
 
-      const report = await this.excel.create({
-        name: "bandeja-reporte",
+      this.excel.create({
+        stream,
         sheets: [
           {
             name: "bandeja",
@@ -514,9 +517,10 @@ export class BandejaService {
         ]
       });
 
-      res.setHeader("Content-Type", report.mimeType);
-      res.setHeader("Content-Disposition", `attachment; filename=${report.name}`);
-      res.send(report.buffer);
+      return new StreamableFile(stream, {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        disposition: `attachment; filename="bandeja_reporte_${this.timeStamp()}.xlsx"`
+      })
     }
     catch (error) {
       if (error instanceof HttpException) {
@@ -690,12 +694,56 @@ export class BandejaService {
     }
   }
 
-  async download_zip(casos_ids: BandejaCasosIds) {
+  async download_zip(casos_ids: number[]) {
     try {
+      this.logger.debug("[download_zip] - get casos");
 
-      console.log("Casos Ids: ", casos_ids);
+      const casos = await this.dts.getRepository(PqrUnificadaEntity)
+        .createQueryBuilder("pu")
+        .innerJoinAndSelect("pu.registro_carta", "carta")
+        .where(`pu.id in (${casos_ids.join(',')})`)
+        .getMany();
 
-      return new StreamableFile(Buffer.from([0]), {
+      const stream_zip = new PassThrough()
+      const archiver_zip = archiver("zip", { zlib: { level: 2 }});
+      archiver_zip.pipe(stream_zip);
+
+      for (const caso of casos) {
+        this.logger.debug(`[download_zip] - caso: ${caso.rad_open} -- descarga`);
+
+        const ruta = caso.registro_carta?.clave_s3
+        if (ruta) {
+          const command = new GetObjectCommand({
+            Bucket: this.config.get<string>("s3.bucket"),
+            Key: ruta
+          });
+
+          const { Body } = await this.s3.send(command);
+          
+          if (Body) {
+            const buffer = await Body.transformToByteArray();
+            const form = new FormData();
+            const uuid = randomUUID();
+
+            this.logger.debug(`[download_zip] - caso: ${caso.rad_open} -- conversión`);
+
+            form.append("file", Buffer.from(buffer), { filename: `${uuid}.pdf`, contentType: "application/pdf" });
+
+            const response_convert = await lastValueFrom(
+              this.http.post("http://localhost:3201/convert", form, {
+                headers: form.getHeaders(),
+                responseType: "arraybuffer"
+              })
+            );
+
+            archiver_zip.append(response_convert.data, { name: `${ruta.split("/").at(-1)?.replace(".pdf", ".docx")}` })
+          }
+        }
+      }
+
+      archiver_zip.finalize();
+
+      return new StreamableFile(stream_zip, {
         type: "application/zip",
         disposition: `attachment; filename="archivo_${this.timeStamp()}.zip"`
       });

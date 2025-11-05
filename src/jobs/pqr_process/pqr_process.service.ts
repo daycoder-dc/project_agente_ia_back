@@ -104,9 +104,9 @@ export class PqrProcessService {
   }
 
   /**
-    * Ejecuta una vez al día a las 5:00 a.m.
+    * Ejecuta una vez al día a las 5:00 a.m. - 10:00 a.m UTC
   */
-  @Cron("0 0 5 * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
+  @Cron("0 0 10 * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
   async caso_pqr_clean() {
     this.isHealthCronRunning = true;
 

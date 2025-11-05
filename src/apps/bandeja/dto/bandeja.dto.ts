@@ -178,10 +178,3 @@ export class BandejaPqrInfoDto {
     marcado: boolean;
   } []
 }
-
-export class BandejaCasosIds {
-  @IsNotEmpty()
-  @IsArray()
-  @IsInt({ each: true })
-  casos_ids: number[];
-}
