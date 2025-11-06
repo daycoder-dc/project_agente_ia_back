@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Post, Query, Res, Session, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, ParseArrayPipe, Post, Query, Res, Session, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiExcludeEndpoint, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { BandejaCasosIds, BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
+import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { BandejaService } from "./bandeja.service";
 import type { Response } from "express";
@@ -31,12 +31,6 @@ export class BandejaController {
     return this.service.chat(session.usuario, dto, file);
   }
 
-  @ApiExcludeEndpoint()
-  @Get("download-report")
-  async download_report(@Session() session: any, @Res() res: Response) {
-    return this.service.download_report(session.usuario, res);
-  }
-
   @ApiOperation({ summary: "Cargar un pqr al agente" })
   @Post("pqr-upload")
   @UseInterceptors(FileInterceptor("file"))
@@ -64,7 +58,13 @@ export class BandejaController {
 
   @ApiExcludeEndpoint()
   @Post("download-zip")
-  async download_zip(@Body() casos_ids: BandejaCasosIds) {
+  async download_zip(@Body(new ParseArrayPipe({ items: Number })) casos_ids: number[] ) {
     return this.service.download_zip(casos_ids);
+  }
+
+  @ApiExcludeEndpoint()
+  @Get("download-xlsx")
+  async download_xlsx(@Session() session: any) {
+    return this.service.download_xlsx(session.usuario);
   }
 }

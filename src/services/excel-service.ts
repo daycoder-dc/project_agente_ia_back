@@ -1,5 +1,6 @@
-import { Injectable } from "@nestjs/common";
 import exceljs, { Border, Font } from "exceljs";
+import { Injectable } from "@nestjs/common";
+import { PassThrough } from "node:stream";
 
 @Injectable()
 export class ExcelService {
@@ -92,16 +93,13 @@ export class ExcelService {
       }
     });
 
-    return {
-      name: `${option.name}.xlsx`,
-      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      buffer: await wb.xlsx.writeBuffer()
-    }
+    await wb.xlsx.write(option.stream);
+    option.stream.end();
   }
 }
 
 export interface ExcelOPtions {
-  name: string;
+  stream: PassThrough,
   sheets: {
     name: string;
     table: {
