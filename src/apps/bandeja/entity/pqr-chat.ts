@@ -33,7 +33,7 @@ export class PqrChatEntity {
   @Column({ type: "timestamptz" })
   fecha: string;
 
-  @ManyToOne(() => PqrCasoEntity)
+  @ManyToOne(() => PqrCasoEntity, { onDelete: "CASCADE" })
   @JoinColumn({ name: "caso_id" })
   caso: PqrCasoEntity;
 }
