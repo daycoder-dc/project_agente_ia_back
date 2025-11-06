@@ -26,7 +26,7 @@ export class PqrProcessService {
   private isHealthCronRunning = false;
 
   /**
-    * Ejecuta cada minuto
+    * Ejecuta cada minuto, y realiza para cada caso el flujo del procesamiento con el modelo.
   */
   @Cron("0 * * * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
   async casos_pendientes() {
@@ -104,6 +104,7 @@ export class PqrProcessService {
   }
 
   /**
+   * limpia los casos residuales
     * Ejecuta una vez al día a las 5:00 a.m. - 10:00 a.m UTC
   */
   @Cron("0 0 10 * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
@@ -134,7 +135,8 @@ export class PqrProcessService {
   }
 
   /**
-   * Ejecuta cada hora
+   * Ejecuta cada hora, y realiza la validación y actualización de estado
+   * para casos con carta proyectada
    */
   @Cron("0 0 * * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
   async casos_carta_proyectada() {
@@ -185,13 +187,13 @@ export class PqrProcessService {
             /** actualiza el checklist */
             {
               const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
-                .map((item) => item.split(":").at(0));
+                .map((item) => item.split(":").at(0)?.toLowerCase()?.trim());
   
               const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
                 .find({ where: { caso_id: caso_id } });
   
               for (const item of historico_checklist) {
-                if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                if (passed_items.some(it => it && (new RegExp(`[${it}]+`, 'i')).test(item.descripcion))) {
                   await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
                 }
               }
@@ -277,13 +279,13 @@ export class PqrProcessService {
             /** actualiza el checklist */
             {
               const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
-                .map((item) => item.split(":").at(0));
+                .map((item) => item.split(":").at(0)?.toLowerCase()?.trim());
   
               const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
                 .find({ where: { caso_id: caso_id } });
   
               for (const item of historico_checklist) {
-                if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                if (passed_items.some(it => it && (new RegExp(`[${it}]+`, 'i')).test(item.descripcion))) {
                   await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
                 }
               }

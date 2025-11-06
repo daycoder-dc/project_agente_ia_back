@@ -81,13 +81,13 @@ export class VerbalesService {
 
             {
               const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
-                .map((item) => item.split(":").at(0));
+                .map((item) => item.split(":").at(0)?.toLowerCase()?.trim());
   
               const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
                 .find({ where: { caso_id: caso_id } });
   
               for (const item of historico_checklist) {
-                if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                if (passed_items.some(it => it && (new RegExp(`[${it}]+`, 'i')).test(item.descripcion))) {
                   await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
   
                   this.logger.debug(`(OK) [Checklist] - [${item.descripcion}] updated`);
