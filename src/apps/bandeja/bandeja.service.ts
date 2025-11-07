@@ -457,13 +457,13 @@ export class BandejaService {
       }
       else {
         if (pqrCaso.origen.verbales == true) {
-          this.verbales.chat_verbales(session, chat, pqrCaso.agente_session_id || "");
+          this.verbales.chat_verbales(session, chat, pqrCaso.agente_session_id || "", pqrCaso.origen.rad_open || "");
         }
         else if (pqrCaso.origen.oficina_virtual == true) {
-          this.ovirtual.chat_ov(session, chat, pqrCaso.agente_session_id || "");
+          this.ovirtual.chat_ov(session, chat, pqrCaso.agente_session_id || "", pqrCaso.origen.rad_open || "");
         }
         else {
-          this.escritos.chat_fisico(session, chat, pqrCaso.agente_session_id || "")
+          this.escritos.chat_fisico(session, chat, pqrCaso.agente_session_id || "", pqrCaso.origen.rad_open || "");
         }
       }
     }
@@ -497,7 +497,8 @@ export class BandejaService {
                 { name: "Día habil", width: 30 },
                 { name: "Fecha de Vencimiento", width: 30 },
                 { name: "Fecha de Radicación", width: 30 },
-                { name: "Resumen del caso", width: 30 },
+                { name: "Resumen del caso", width: 90 },
+                { name: "Desición", width: 90 },
                 { name: "Estado agente", width: 30 }
               ],
               rows: data.map(item => [
@@ -510,6 +511,7 @@ export class BandejaService {
                 item.fecha_vencimiento,
                 item.fecha_radicacion,
                 item.resumen_caso,
+                item.desicion,
                 item.estado_agente
               ])
             }
