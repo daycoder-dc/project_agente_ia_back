@@ -132,14 +132,14 @@ export class VerbalesService {
 
           this.logger.debug("(Finish) [Verbales]");
 
-          this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+          this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id, rad_open: rad_open });
         }
         else {
           await this.dts.transaction(async (manager) => {
             await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true });
           });
 
-          this.gateway.server.emit("MODEL_PQR_ERROR", { id: session.id });
+          this.gateway.server.emit("MODEL_PQR_ERROR", { id: session.id, rad_open: rad_open });
 
           this.logger.debug("(Fail) [Agente IA]");
         }
@@ -151,13 +151,15 @@ export class VerbalesService {
 
         if (error instanceof AxiosError) {
           this.gateway.server.emit("MODEL_PQR_ERROR", { 
-            id: session.id, 
+            id: session.id,
+            rad_open: rad_open,
             message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
           });
         }
         else {
           this.gateway.server.emit("MODEL_PQR_ERROR", { 
-            id: session.id,
+            id: session.id, 
+            rad_open: rad_open,
             message: "Ocurrio un error en la comunicación con el modelo IA"
           });
         }
@@ -167,7 +169,7 @@ export class VerbalesService {
     });
   }
 
-  async chat_verbales(session: ISessionUsuario, chat: ChatDto, modelo_session: string) {
+  async chat_verbales(session: ISessionUsuario, chat: ChatDto, modelo_session: string, rad_open: string) {
     const base = this.config.get<string>("agente.endpoint");
 
     this.logger.debug("(Init) [Chat verbales]");
@@ -220,20 +222,20 @@ export class VerbalesService {
         this.logger.debug("(OK) [Chat model] - inserted");
         this.logger.debug("(Finish) [Chat verbales");
 
-        this.gateway.server.emit("CHAT_MODELO_COMPLETE", { id: session.id });
+        this.gateway.server.emit("CHAT_MODELO_COMPLETE", { id: session.id, rad_open: rad_open });
       },
       error: (error) => {
         if (error instanceof AxiosError) {
-          console.log(error.response?.data);
-
           this.gateway.server.emit("MODEL_PQR_ERROR", { 
-            id: session.id, 
+            id: session.id,
+            rad_open: rad_open,
             message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
           });
         }
         else {
           this.gateway.server.emit("MODEL_PQR_ERROR", { 
             id: session.id,
+            rad_open: rad_open,
             message: "Ocurrio un error en la comunicación con el modelo IA"
           });
         }

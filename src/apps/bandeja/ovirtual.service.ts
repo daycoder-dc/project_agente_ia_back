@@ -130,7 +130,7 @@ export class OVirtualService {
             }
           });
 
-          this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+          this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id, rad_open: rad_open });
 
           this.logger.debug("(Finish) [Oficina virtual]");
         }
@@ -139,7 +139,7 @@ export class OVirtualService {
             await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true });
           });
 
-          this.gateway.server.emit("MODEL_PQR_ERROR", { id: session.id });
+          this.gateway.server.emit("MODEL_PQR_ERROR", { id: session.id, rad_open: rad_open });
 
           this.logger.debug("(Fail) [Agente IA]");
         }
@@ -152,12 +152,14 @@ export class OVirtualService {
         if (error instanceof AxiosError) {
           this.gateway.server.emit("MODEL_PQR_ERROR", { 
             id: session.id, 
+            rad_open: rad_open,
             message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
           });
         }
         else {
           this.gateway.server.emit("MODEL_PQR_ERROR", { 
             id: session.id,
+            rad_open: rad_open,
             message: "Ocurrio un error en la comunicación con el modelo IA"
           });
         }
@@ -167,7 +169,7 @@ export class OVirtualService {
     });
   }
 
-  async chat_ov(session: ISessionUsuario, chat: ChatDto, modelo_session: string) {
+  async chat_ov(session: ISessionUsuario, chat: ChatDto, modelo_session: string, rad_open: string) {
     const base = this.config.get<string>("agente.endpoint");
     
     this.logger.debug("(Init) [Chat oficina virtual]");
@@ -220,18 +222,20 @@ export class OVirtualService {
         this.logger.debug("(OK) [Chat model] - inserted");
         this.logger.debug("(Finish) [Chat oficina virtual");
 
-        this.gateway.server.emit("CHAT_MODELO_COMPLETE", { id: session.id });
+        this.gateway.server.emit("CHAT_MODELO_COMPLETE", { id: session.id, rad_open: rad_open });
       },
       error: (error) =>{
         if (error instanceof AxiosError) {
           this.gateway.server.emit("MODEL_PQR_ERROR", { 
-            id: session.id, 
+            id: session.id,
+            rad_open: rad_open,
             message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
           });
         }
         else {
           this.gateway.server.emit("MODEL_PQR_ERROR", { 
             id: session.id,
+            rad_open: rad_open,
             message: "Ocurrio un error en la comunicación con el modelo IA"
           });
         }

@@ -20,7 +20,7 @@ export class ExcelService {
 
       /** title */
       {
-        sh.mergeCells("B1:K1");
+        sh.mergeCells("B1:L1");
         sh.getRow(1).height = 66;
 
         const celd = sh.getCell("B1");
@@ -87,7 +87,12 @@ export class ExcelService {
           const rw = sh.getRow(3 + a);
 
           for (let b = 0; b < sheet.table.columns.length; b++) {
-            rw.getCell(2 + b).value = row.at(b);
+            const cell = rw.getCell(2 + b);
+            cell.value = row.at(b);
+
+            cell.alignment = {
+              wrapText: true
+            }
           }
         });
       }
