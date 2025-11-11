@@ -9,7 +9,7 @@
     "build": "nest build",
     "start": "nest start --env-file .env",
     "start:dev": "nest start --env-file .env.dev --watch",
-    "pdf_convert:start": "uvicorn servers.pdf_convert_server:app --host 127.0.0.1 --port 3201"
+    "start:pdf": "uvicorn servers.pdf_convert_server:app --host 127.0.0.1 --port 3201"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.911.0",
