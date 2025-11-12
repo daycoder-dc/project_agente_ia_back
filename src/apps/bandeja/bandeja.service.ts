@@ -341,7 +341,7 @@ export class BandejaService {
           Key: file_path,
           Body: attachment.buffer,
           ContentType: attachment.mimetype,
-          ContentDisposition: `attachment; filename="${attachment.originalname}"`
+          ContentDisposition: `attachment; filename="${this.normalize_text(attachment.originalname)}"`
         });
 
         await this.s3.send(command);
@@ -355,7 +355,7 @@ export class BandejaService {
             nombre: chat.username,
             caso_id: chat.id,
             text: chat.message,
-            archivo_nombre: attachment.originalname,
+            archivo_nombre: this.normalize_text(attachment.originalname),
             archivo_url: file_path,
             archivo_type: attachment.mimetype,
             fecha: chat.timestamp
@@ -367,7 +367,7 @@ export class BandejaService {
         this.logger.debug("(Waiting) [Modela IA] - request ...");
 
         formData.append("session_id", pqrCaso.agente_session_id);
-        formData.append("file", attachment.buffer, attachment.originalname);
+        formData.append("file", attachment.buffer, this.normalize_text(attachment.originalname));
         formData.append("tipo_anexo", chat.tipo_anexo);
         formData.append("descripcion", chat.message);
 
@@ -380,80 +380,80 @@ export class BandejaService {
         obs.subscribe({
           next: async (res) => {
             this.logger.debug("(OK) [Modelo IA] - responsed");
-              await this.dts.transaction(async (manager) => {
-                this.logger.debug("(Waiting) [Chat] - inserting ...");
 
-                {
-                  const date = new Date();
-                  const dataModel = {
-                    rol: "model",
-                    nombre: "Agente",
-                    caso_id: pqrCaso.id,
-                    fecha: date.toISOString(),
-                    text: res.data.warnings?.join("\n") || "Eh procesado tu anexo."
+            await this.dts.transaction(async (manager) => {
+              this.logger.debug("(Waiting) [Chat] - inserting ...");
+
+              {
+                const date = new Date();
+                const dataModel = {
+                  rol: "model",
+                  nombre: "Agente",
+                  caso_id: pqrCaso.id,
+                  fecha: date.toISOString(),
+                  text: res.data.warnings?.join("\n") || "Eh procesado tu anexo."
+                }
+
+                await manager.save(PqrChatEntity, dataModel);
+
+                this.logger.debug("(OK) [Chat] - inserted");
+              }
+
+              this.logger.debug("(Waiting) [PqrCaso] - updating ...");
+
+              {
+                const clasificacion = [
+                  `1. ${res.data.new_processing_data?.claim_category}\n`,
+                  `2. ${res.data.new_processing_data?.claim_subcategory}\n`
+                ].join("");
+
+                const findByString = "Decision RDS (Tipología):"
+                const desicion = res.data?.new_processing_data?.checklist
+                  ?.find((item) => item.startsWith(findByString))
+                  ?.replace(findByString, "")
+                  ?.replace(/\[[A-Z]+\]$/, "")
+                  ?.trim();
+
+                await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
+                  agente_pclaves: null,
+                  agente_lectura: res.data.new_processing_data?.claim_summary || null,
+                  agente_clasificacion: clasificacion,
+                  agente_decision:  desicion || null,
+                  agente_session_id: res.data?.session_id || null,
+                  cliente_nombre: res.data.new_processing_data?.customer_name || null,
+                  cliente_nic: res.data.new_processing_data?.nic?.toString() || null,
+                  cliente_direccion: res.data.new_processing_data?.address || null,
+                  cliente_correo: res.data.new_processing_data?.contact_email || null,
+                  procesado: true,
+                  procesando: false,
+                  procesado_error: false
+                });
+
+                this.logger.debug("(OK) [PqrCaso] - updated");
+              }
+
+              this.logger.debug("(Waiting) [Checklist] - updating ...");
+
+              {
+                const passed_items = res.data.new_processing_data.checklist.filter((item) => /\[PASSED\]$/.test(item))
+                  .map((item) => item.split(":").at(0));
+    
+                const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
+                  .find({ where: { caso_id: pqrCaso.id } });
+                
+                for (const item of historico_checklist) {
+                  if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+                    await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+                    this.logger.debug(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
                   }
-  
-                  await manager.save(PqrChatEntity, dataModel);
-  
-                  this.logger.debug("(OK) [Chat] - inserted");
                 }
-
-                this.logger.debug("(Waiting) [PqrCaso] - updating ...");
-
-                {
-                  const clasificacion = [
-                    `1. ${res.data.new_processing_data?.claim_category}\n`,
-                    `2. ${res.data.new_processing_data?.claim_subcategory}\n`
-                  ].join("");
-
-                  const findByString = "Decision RDS (Tipología):"
-                  const desicion = res.data?.new_processing_data?.checklist
-                    ?.find((item) => item.startsWith(findByString))
-                    ?.replace(findByString, "")
-                    ?.replace(/\[[A-Z]+\]$/, "")
-                    ?.trim();
-  
-                  await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
-                    agente_pclaves: null,
-                    agente_lectura: res.data.new_processing_data?.claim_summary || null,
-                    agente_clasificacion: clasificacion,
-                    agente_decision:  desicion || null,
-                    agente_session_id: res.data?.session_id || null,
-                    cliente_nombre: res.data.new_processing_data?.customer_name || null,
-                    cliente_nic: res.data.new_processing_data?.nic?.toString() || null,
-                    cliente_direccion: res.data.new_processing_data?.address || null,
-                    cliente_correo: res.data.new_processing_data?.contact_email || null,
-                    procesado: true,
-                    procesando: false,
-                    procesado_error: false
-                  });
-  
-                  this.logger.debug("(OK) [PqrCaso] - updated");
-                }
-
-                this.logger.debug("(Waiting) [Checklist] - updating ...");
-
-                {
-                  const passed_items = res.data.new_processing_data.checklist.filter((item) => /\[PASSED\]$/.test(item))
-                    .map((item) => item.split(":").at(0));
+              }
+            });
       
-                  const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
-                    .find({ where: { caso_id: pqrCaso.id } });
-                  
-                  for (const item of historico_checklist) {
-                    if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
-                      await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
-                      this.logger.debug(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
-                    }
-                  }
-                }
-              });
-      
-            this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+            this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id, rad_open: pqrCaso.origen.rad_open });
+            this.logger.debug("(Finish) [Attachment] - file");
           }
         });
-        
-        this.logger.debug("(Finish) [Attachment] - file");
       }
       else {
         if (pqrCaso.origen.verbales == true) {
@@ -468,6 +468,8 @@ export class BandejaService {
       }
     }
     catch (error) {
+      this.logger.error(error?.toString());
+
       if (error instanceof AxiosError) {
         throw new HttpException(error.message, error.status || HttpStatus.BAD_REQUEST, { cause: error.cause });
       }
@@ -574,7 +576,7 @@ export class BandejaService {
         Key: file_path,
         Body: file.buffer,
         ContentType: file.mimetype,
-        ContentDisposition: `attachment; filename="${file.originalname}"`
+        ContentDisposition: `attachment; filename="${this.normalize_text(file.originalname)}"`
       });
 
       await this.s3.send(command);
@@ -587,7 +589,7 @@ export class BandejaService {
 
         await manager.update(PqrCasoEntity, { id: data.id }, {
           pqr_cargada: true,
-          pqr_archivo_nombre: file.originalname,
+          pqr_archivo_nombre: this.normalize_text(file.originalname),
           pqr_archivo_ruta: file_path,
           pqr_archivo_tipo: file.mimetype,
           procesando: true,
@@ -766,6 +768,15 @@ export class BandejaService {
     const seconds = pad(date.getSeconds());
 
     return `${year}${month}${day}_${hours}${minutes}${seconds}`;
+  }
+
+  private normalize_text(text:string) {
+    return text
+      .normalize("NFD")                 // separa letras y acentos
+      .replace(/[\u0300-\u036f]/g, "")  // elimina los acentos
+      .replace(/[^\w.\-]/g, "_")        // reemplaza lo que no sea letra, número, punto o guion
+      .replace(/_+/g, "_")              // limpia repeticiones
+      .trim()
   }
 
   private async get_pqr_estado() {
