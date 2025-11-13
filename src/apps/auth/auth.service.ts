@@ -29,15 +29,15 @@ export class AuthService {
     const filter = `$.username eq ${auth.username}`;
     const env = this.confg.get<string>("server.env");
 
-    const select = [
-      "$.id", "$.password", "$.habilitado", "$.username", "$.estado_id",
-      "$.actualiza_password", "$.contexto", "$.is_admin", "$.intentos_login",
-      "$.fecha_bloqueo_login", "persona.nombres", "persona.apellidos",
-      "persona.identificacion", "persona.correo", "persona.rol_id",
-      "proyecto.id", "proyecto.nombre"
-    ].join(",");
-
-    const usuarioEnt = await this.usuarioService.findOne({ filter, select });
+    const usuarioEnt = await this.dts.getRepository(UsrUsuariosEntity)
+      .createQueryBuilder("usuario")
+      .leftJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+      .leftJoinAndSelect("persona.rol", "rol", "rol.eliminado = false and rol.habilitado = true")
+      .leftJoinAndSelect("persona.proyecto", "proyecto", "proyecto.eliminado = false and proyecto.habilitado = true")
+      .leftJoinAndSelect("usuario.estado", "estado")
+      .addSelect("usuario.password")
+      .where("usuario.eliminado = false and usuario.username = :username", { username: auth.username})
+      .getOne();
 
     if (usuarioEnt == null) {
       throw new UnauthorizedException("LOGIN_INCORRECT");
@@ -139,6 +139,7 @@ export class AuthService {
       identificacion: usuarioEnt.persona.identificacion,
       correo: usuarioEnt.persona.correo,
       rol_id: usuarioEnt.persona.rol_id,
+      area: usuarioEnt.persona.area_id,
       proyecto: {
         id: usuarioEnt.persona.proyecto.id,
         nombre: usuarioEnt.persona.proyecto.nombre
@@ -146,7 +147,7 @@ export class AuthService {
       chat: {
         session_id: ""
       }
-    };
+    } as ISessionUsuario
 
     return {
       message: "LOGIN_SUCCESSFULL"
@@ -167,15 +168,15 @@ export class AuthService {
   }
 
   async update(auth: AuthUpdateDto, res: Response, session: Record<string, any>) {
-    const filter = `$.username eq ${auth.username}`;
-    const select = [
-      "$.id", "$.password", "$.habilitado", "$.username", "$.estado_id",
-      "$.actualiza_password", "$.contexto", "persona.nombres",
-      "persona.apellidos", "persona.identificacion",
-      "persona.correo", "persona.rol_id", "persona.proyecto_id"
-    ].join(",");
-
-    const usuarioEnt = await this.usuarioService.findOne({ filter, select });
+    const usuarioEnt = await this.dts.getRepository(UsrUsuariosEntity)
+      .createQueryBuilder("usuario")
+      .leftJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
+      .leftJoinAndSelect("persona.rol", "rol", "rol.eliminado = false and rol.habilitado = true")
+      .leftJoinAndSelect("persona.proyecto", "proyecto", "proyecto.eliminado = false and proyecto.habilitado = true")
+      .leftJoinAndSelect("usuario.estado", "estado")
+      .addSelect("usuario.password")
+      .where("usuario.eliminado = false and usuario.username = :username", { username: auth.username})
+      .getOne();
 
     if (usuarioEnt == null) {
       throw new UnauthorizedException("LOGIN_INCORRECT");
@@ -437,7 +438,7 @@ export class AuthService {
 export interface ISessionUsuario {
   id: number;
   username: string;
-  estado: string;
+  estado: number;
   is_admin: boolean;
   nombres: string;
   apellidos: string;
@@ -448,4 +449,8 @@ export interface ISessionUsuario {
     id: number;
     nombre: string;
   };
+  area: "escritas" | "verbales" | null,
+  chat: {
+    session_id: ""
+  }
 }

@@ -36,7 +36,8 @@ export class UsuariosService {
           "rol.id", "rol.nombre", "proyecto.id", "proyecto.nombre", "estado.id", "estado.nombre"
         ])
         .where("usuario.eliminado = false")
-        .getMany()
+        .getMany();
+        
     } catch (error) {
       console.error(error);
       throw new InternalServerErrorException("Ocurrio un error en la consulta de usuarios", {
@@ -53,7 +54,7 @@ export class UsuariosService {
         .leftJoinAndSelect("persona.rol", "rol", "rol.eliminado = false and rol.habilitado = true")
         .leftJoinAndSelect("persona.proyecto", "proyecto", "proyecto.eliminado = false and proyecto.habilitado = true")
         .leftJoinAndSelect("usuario.estado", "estado")
-        .where("usuario.eliminado = false")
+        .where("usuario.eliminado = false");
 
       return this.odataService.parseQuery(query, odata).getOne();
     } catch (error) {
@@ -118,6 +119,7 @@ export class UsuariosService {
           correo: usuario.correo,
           rol_id: usuario?.rol_id,
           proyecto_id: usuario?.proyecto_id,
+          area_id: usuario.area_id,
           sexo_id: usuario?.sexo_id,
           creado_por: session.usuario?.id
         });
@@ -195,6 +197,7 @@ export class UsuariosService {
           identificacion: usuario?.identificacion,
           rol_id: usuario?.rol_id,
           proyecto_id: usuario?.proyecto_id,
+          area_id: usuario.area_id,
           correo: usuario?.correo,
           sexo_id: usuario?.sexo_id,
           eliminado: usuario?.eliminado,

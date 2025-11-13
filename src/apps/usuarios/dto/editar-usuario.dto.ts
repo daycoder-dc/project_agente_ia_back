@@ -38,6 +38,11 @@ export class EditarUsuarioDto {
   @IsInt()
   proyecto_id?: number;
 
+  @ApiProperty()
+  @IsOptional()
+  @IsString()
+  area_id: string | null;
+
   @ApiProperty({ default: 1 })
   @IsOptional()
   @IsInt()
