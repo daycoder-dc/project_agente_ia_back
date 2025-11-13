@@ -3,6 +3,7 @@ import { RpPermisosEntity } from "@app/roles/entity/rp_permisos.entity";
 import { MenRelacionesEntity } from "./entity/men_relaciones.entity";
 import { ODataQueryDto, OdataService } from "@shared/odata";
 import { MenMenusEntity } from "./entity/men_menus.entity";
+import { ISessionUsuario } from "@app/auth/auth.service";
 import { EditarMenuDto } from "./dto/editar-menu";
 import { CrearMenuDto } from "./dto/crear-menu";
 import { MenuType } from "./types/menu-type";
@@ -135,7 +136,7 @@ export class MenusService {
 
   // Método paras las rutas privadas ---------------------------------
 
-  async getMenusAccess(session: Record<string, any>) {
+  async getMenusAccess(session: ISessionUsuario) {
     try {
       const menu_permisos = await this.getMenuPermisos(session);
       const relaciones = await this.getMenusRelaciones();
@@ -189,7 +190,7 @@ export class MenusService {
     }
   }
 
-  async getMenuPermisos(session: Record<string, any>) {
+  async getMenuPermisos(session: ISessionUsuario) {
     const permisos = await this.dts.getRepository(RpPermisosEntity)
       .createQueryBuilder("permiso")
       .leftJoinAndSelect("permiso.rol", "rol")
@@ -199,7 +200,7 @@ export class MenusService {
         "permiso.id", "permiso.menu_id", "permiso.p_ver", "permiso.p_crear",
         "permiso.p_editar", "permiso.p_eliminar", "permiso.visible"
       ])
-      .where("usuario.id = :id", { id: session.usuario.id })
+      .where("usuario.id = :id", { id: session.data.id })
       .andWhere("permiso.eliminado = false")
       .andWhere("rol.eliminado = false and rol.habilitado = true")
       .getMany();
@@ -210,7 +211,7 @@ export class MenusService {
       .getMany();
 
     /** acceso especial para los admins sin roles y permisos */
-    if (session.usuario.is_admin) {
+    if (session.data.is_admin) {
       if (permisos.length == 0) {
         return menus.map(item => ({
           menu_id: item.id,
@@ -243,17 +244,17 @@ export class MenusService {
       .getMany();
   }
 
-  async verfy(path: string, session: Record<string, any>) {
-    const menu = await this.findOne({ filter: `$.ruta eq ${path}` });
+  async verfy(path: string, session: ISessionUsuario) {
+    // const menu = await this.findOne({ filter: `$.ruta eq ${path}` });
 
-    if (menu) {
-      const permisos = await this.getMenuPermisos(session);
+    // if (menu) {
+    //   const permisos = await this.getMenuPermisos(session);
 
-      for (const permiso of permisos) {
-        if (permiso.menu_id == menu.id && permiso.visible == false) {
-          throw new UnauthorizedException("RESOURCE_NOT_ACCESIBLE");
-        }
-      }
-    }
+    //   for (const permiso of permisos) {
+    //     if (permiso.menu_id == menu.id && permiso.visible == false) {
+    //       throw new UnauthorizedException("RESOURCE_NOT_ACCESIBLE");
+    //     }
+    //   }
+    // }
   }
 }

@@ -1,11 +1,12 @@
 import { Body, Controller, Get, Post, Put, Req, Res, Session, Query } from "@nestjs/common";
 import { ApiExcludeEndpoint, ApiTags } from "@nestjs/swagger";
+import { AuthRecovery } from "./dto/auth-recovery.dto";
 import { AuthUpdateDto } from "./dto/auth-update.dto";
 import { Public } from "@decorator/public.decorator";
+import type {ISessionUsuario} from "./auth.service";
 import type { Request, Response } from "express";
 import { AuthDto } from "./dto/auth-usuario.dto";
 import { AuthService } from "./auth.service";
-import { AuthRecovery } from "./dto/auth-recovery.dto";
 
 @ApiTags("Autenticación")
 @Controller({ path: "auth", version: "1" })
@@ -14,11 +15,13 @@ export class AuthController {
 
   @ApiExcludeEndpoint()
   @Get()
-  async verify() {}
+  async verify(@Session() session: ISessionUsuario) {
+    return this.authService.verify(session);
+  }
 
   @Public()
   @Post("log-in")
-  async login(@Body() auth: AuthDto, @Res({ passthrough: true }) res: Response, @Session() session:Record<string, any>) {
+  async login(@Body() auth: AuthDto, @Res({ passthrough: true }) res: Response, @Session() session: ISessionUsuario) {
     return this.authService.login(auth, res, session);
   }
 
@@ -29,14 +32,14 @@ export class AuthController {
 
   @ApiExcludeEndpoint()
   @Get("get-user-info")
-  async getUserInfo(@Session() session: Record<string, any>) {
+  async getUserInfo(@Session() session: ISessionUsuario) {
     return this.authService.getUserInfo(session);
   }
 
   @ApiExcludeEndpoint()
   @Public()
   @Put("update")
-  async update(@Body() auth: AuthUpdateDto, @Res({ passthrough: true }) res: Response, @Session() session: Record<string, any>) {
+  async update(@Body() auth: AuthUpdateDto, @Res({ passthrough: true }) res: Response, @Session() session: ISessionUsuario) {
     return this.authService.update(auth, res, session);
   }
 
