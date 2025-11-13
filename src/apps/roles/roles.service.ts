@@ -1,11 +1,8 @@
-import {
-  BadRequestException, ForbiddenException,
-  HttpException,
-  Injectable, InternalServerErrorException
-} from "@nestjs/common";
+import { BadRequestException, HttpException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { RpPermisosEntity } from "./entity/rp_permisos.entity";
 import { OdataService } from "@shared/odata/odata.service";
 import { RpRolesEntity } from "./entity/rp_roles.entity";
+import { ISessionUsuario } from "@app/auth/auth.service";
 import { EditarRolDto } from "./dto/editar.rol";
 import { ODataQueryDto } from "@shared/odata";
 import { CrearRolDto } from "./dto/crear-rol";
@@ -48,7 +45,7 @@ export class RolesService {
     }
   }
 
-  async create(rol: CrearRolDto, session: Record<string, any>) {
+  async create(rol: CrearRolDto, session: ISessionUsuario) {
     try {
       const roles = await this.dts.getRepository(RpRolesEntity)
         .find({ where: { eliminado: false } })
@@ -62,7 +59,7 @@ export class RolesService {
           nombre: rol.nombre,
           descripcion: rol.descripcion,
           es_admin: rol.es_admin,
-          creado_por: session.usuario.id
+          creado_por: session.data.id
         });
 
         for (const permiso of rol.permisos) {
@@ -87,7 +84,7 @@ export class RolesService {
     }
   }
 
-  async update(rol: EditarRolDto, id: number, session: Record<string, any>) {
+  async update(rol: EditarRolDto, id: number, session: ISessionUsuario) {
     try {
       const rol_existe = await this.dts.getRepository(RpRolesEntity)
         .existsBy({ eliminado: false, id: id });
@@ -112,7 +109,7 @@ export class RolesService {
           es_admin: rol.es_admin,
           habilitado: rol.habilitado,
           eliminado: rol.eliminado,
-          editado_por: session.usuario.id,
+          editado_por: session.data.id,
           fecha_editado: fecha.toISOString()
         };
 

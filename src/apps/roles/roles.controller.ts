@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Patch, Post, Query, Session } from "@nestjs/common";
+import type { ISessionUsuario } from "@app/auth/auth.service";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { EditarRolDto } from "./dto/editar.rol";
 import { RolesService } from "./roles.service";
@@ -22,12 +23,12 @@ export class RolesController {
   }
 
   @Post("create")
-  async create(@Body() rol: CrearRolDto, @Session() session:Record<string, any>) {
+  async create(@Body() rol: CrearRolDto, @Session() session:ISessionUsuario) {
     return this.rolesService.create(rol, session);
   }
 
   @Patch("update")
-  async update(@Body() rol: EditarRolDto, @Query("id") id: number, @Session() session: Record<string, any>) {
+  async update(@Body() rol: EditarRolDto, @Query("id") id: number, @Session() session: ISessionUsuario) {
     return this.rolesService.update(rol, id, session);
   }
 }

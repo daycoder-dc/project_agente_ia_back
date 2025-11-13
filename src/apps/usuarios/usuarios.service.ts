@@ -6,6 +6,7 @@ import { EmailsService } from "src/shared/emails/emails.service";
 import { EditarUsuarioDto } from "./dto/editar-usuario.dto";
 import { OdataService } from "@shared/odata/odata.service";
 import { CrearUsuarioDto } from "./dto/crear-usuario.dto";
+import { ISessionUsuario } from "@app/auth/auth.service";
 import { ConfigService } from "@nestjs/config";
 import { ODataQueryDto } from "@shared/odata";
 import { UserState } from "./usuarios.enum";
@@ -64,7 +65,7 @@ export class UsuariosService {
     }
   }
 
-  async create(usuario: CrearUsuarioDto, session: Record<string, any>) {
+  async create(usuario: CrearUsuarioDto, session: ISessionUsuario) {
     try {
       const nombres = usuario.nombres.split(" ");
       const apellidos = usuario.apellidos.split(" ");
@@ -121,7 +122,7 @@ export class UsuariosService {
           proyecto_id: usuario?.proyecto_id,
           area_id: usuario.area_id,
           sexo_id: usuario?.sexo_id,
-          creado_por: session.usuario?.id
+          creado_por: session.data?.id
         });
       });
 
@@ -156,7 +157,7 @@ export class UsuariosService {
     }
   }
 
-  async update(usuario: EditarUsuarioDto, id: number, session: Record<string, any>) {
+  async update(usuario: EditarUsuarioDto, id: number, session: ISessionUsuario) {
     const usuario_existe = async () => {
       try {
         return await this.dts.getRepository(UsrUsuariosEntity)
@@ -201,7 +202,7 @@ export class UsuariosService {
           correo: usuario?.correo,
           sexo_id: usuario?.sexo_id,
           eliminado: usuario?.eliminado,
-          editado_por: session.usuario?.id,
+          editado_por: session.data?.id,
           fecha_editado: fecha_editado.toISOString()
         }
 

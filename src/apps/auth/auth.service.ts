@@ -12,6 +12,7 @@ import { ConfigService } from "@nestjs/config";
 import { Request, Response } from "express";
 import { JwtService } from "@nestjs/jwt";
 import randomNumber from "random-number";
+import { Session } from "express-session";
 import { DataSource } from "typeorm";
 import bcryt from "bcrypt";
 
@@ -25,7 +26,7 @@ export class AuthService {
     private readonly confg: ConfigService
   ) { }
 
-  async login(auth: AuthDto, res: Response, session: Record<string, any>) {
+  async login(auth: AuthDto, res: Response, session: ISessionUsuario) {
     const filter = `$.username eq ${auth.username}`;
     const env = this.confg.get<string>("server.env");
 
@@ -129,7 +130,7 @@ export class AuthService {
     });
 
     /** Sesión del usuarios */
-    session["usuario"] = {
+    session.data = {
       id: usuarioEnt.id,
       username: usuarioEnt.username,
       estado: usuarioEnt.estado_id,
@@ -139,7 +140,7 @@ export class AuthService {
       identificacion: usuarioEnt.persona.identificacion,
       correo: usuarioEnt.persona.correo,
       rol_id: usuarioEnt.persona.rol_id,
-      area: usuarioEnt.persona.area_id,
+      area: usuarioEnt.persona.area_id as "escritas" | "verbales" | null,
       proyecto: {
         id: usuarioEnt.persona.proyecto.id,
         nombre: usuarioEnt.persona.proyecto.nombre
@@ -147,7 +148,7 @@ export class AuthService {
       chat: {
         session_id: ""
       }
-    } as ISessionUsuario
+    } as ISessionUsuario["data"]
 
     return {
       message: "LOGIN_SUCCESSFULL"
@@ -162,12 +163,12 @@ export class AuthService {
     return { message: "LOGOUT_SUCCESSFULL" }
   }
 
-  async getUserInfo(session: Record<string, any>) {
-    const filter = `$.id eq ${session.usuario.id} and $.habilitado eq true`;
+  async getUserInfo(session: ISessionUsuario) {
+    const filter = `$.id eq ${session.data.id} and $.habilitado eq true`;
     return await this.usuarioService.findOne({ filter });
   }
 
-  async update(auth: AuthUpdateDto, res: Response, session: Record<string, any>) {
+  async update(auth: AuthUpdateDto, res: Response, session: ISessionUsuario) {
     const usuarioEnt = await this.dts.getRepository(UsrUsuariosEntity)
       .createQueryBuilder("usuario")
       .leftJoinAndSelect("usuario.persona", "persona", "persona.eliminado = false")
@@ -227,16 +228,24 @@ export class AuthService {
     });
 
     /** Sesión del usuarios */
-    session["usuario"] = {
+    session.data = {
       id: usuarioEnt.id,
       username: usuarioEnt.username,
       estado: usuarioEnt.estado_id,
+      is_admin: usuarioEnt.is_admin,
       nombres: usuarioEnt.persona.nombres,
       apellidos: usuarioEnt.persona.apellidos,
       identificacion: usuarioEnt.persona.identificacion,
       correo: usuarioEnt.persona.correo,
       rol_id: usuarioEnt.persona.rol_id,
-      proyecto_id: usuarioEnt.persona.proyecto_id
+      area: usuarioEnt.persona.area_id as "escritas" | "verbales" | null,
+      proyecto: {
+        id: usuarioEnt.persona.proyecto_id,
+        nombre: usuarioEnt.persona.proyecto.nombre
+      },
+      chat: {
+        session_id: ""
+      }
     };
 
     return {
@@ -433,24 +442,33 @@ export class AuthService {
       });
     }
   }
+
+  async verify(session: ISessionUsuario) {
+    if (session.data == undefined) {
+      session.destroy(() => {});
+      throw new UnauthorizedException("UNAUTHORIZED_ACCESS");
+    }
+  }
 }
 
-export interface ISessionUsuario {
-  id: number;
-  username: string;
-  estado: number;
-  is_admin: boolean;
-  nombres: string;
-  apellidos: string;
-  identificacion: string;
-  correo: string;
-  rol_id: number;
-  proyecto: {
+export interface ISessionUsuario extends Session {
+  data: {
     id: number;
-    nombre: string;
-  };
-  area: "escritas" | "verbales" | null,
-  chat: {
-    session_id: ""
+    username: string;
+    estado: number;
+    is_admin: boolean;
+    nombres: string;
+    apellidos: string;
+    identificacion: string;
+    correo: string;
+    rol_id: number;
+    proyecto: {
+      id: number;
+      nombre: string;
+    };
+    area: "escritas" | "verbales" | null,
+    chat: {
+      session_id: ""
+    }
   }
 }

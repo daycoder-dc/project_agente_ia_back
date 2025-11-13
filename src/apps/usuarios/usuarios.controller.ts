@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Patch, Post, Query, Session } from "@nestjs/common";
+import type { ISessionUsuario } from "@app/auth/auth.service";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { EditarUsuarioDto } from "./dto/editar-usuario.dto";
 import { CrearUsuarioDto } from "./dto/crear-usuario.dto";
@@ -24,12 +25,12 @@ export class UsuariosController {
   }
 
   @Post("create")
-  async create(@Body() usuario: CrearUsuarioDto, @Session() session: Record<string, any>) {
+  async create(@Body() usuario: CrearUsuarioDto, @Session() session: ISessionUsuario) {
     return this.usuariosService.create(usuario, session);
   }
 
   @Patch("update")
-  async update(@Body() usuario: EditarUsuarioDto, @Query("id") id: number, @Session() session: Record<string, any>) {
+  async update(@Body() usuario: EditarUsuarioDto, @Query("id") id: number, @Session() session: ISessionUsuario) {
     return this.usuariosService.update(usuario, id, session);
   }
 }

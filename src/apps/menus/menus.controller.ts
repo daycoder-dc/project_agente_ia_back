@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseArrayPipe, Patch, Post, Query, Session } from "@nestjs/common";
 import { ApiBody, ApiExcludeEndpoint, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import type { ISessionUsuario } from "@app/auth/auth.service";
 import { EditarMenuDto } from "./dto/editar-menu";
 import { CrearMenuDto } from "./dto/crear-menu";
 import { MenusService } from "./menus.service";
@@ -37,7 +38,7 @@ export class MenusController {
 
   @ApiExcludeEndpoint()
   @Get("get-menus-access")
-  async getmenusAccess(@Session() session:Record<string, any>) {
+  async getmenusAccess(@Session() session:ISessionUsuario) {
     return this.menusService.getMenusAccess(session);
   }
 
@@ -49,13 +50,13 @@ export class MenusController {
 
   @ApiExcludeEndpoint()
   @Get("get-menu-permisos")
-  async getMenuPermisos(@Session() session: Record<string, any>) {
+  async getMenuPermisos(@Session() session: ISessionUsuario) {
     return this.menusService.getMenuPermisos(session);
   }
 
   @ApiExcludeEndpoint()
   @Get("verify")
-  async verify(@Query("path") path: string, @Session() session: Record<string, any>) {
+  async verify(@Query("path") path: string, @Session() session: ISessionUsuario) {
     return this.menusService.verfy(path, session);
   }
 }

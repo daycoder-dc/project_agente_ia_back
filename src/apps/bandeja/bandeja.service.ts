@@ -67,15 +67,15 @@ export class BandejaService {
   async findAll(session:ISessionUsuario): Promise<BandejaDto[]> {
     this.logger.debug("(Waiting) Consultando bandeja de entrada ...");
 
-    const proyecto = session.proyecto.nombre;
+    const proyecto = session.data.proyecto.nombre;
     const filtro_tabla: Record<string, string> = {
-      "Afinia": "pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales') and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')",
-      "Aire": "pu.tabla_origen = 'mercurio_aire_pendientes' and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')"
+      "Afinia": "pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales')",
+      "Aire": "pu.tabla_origen = 'mercurio_aire_pendientes'"
     };
 
-    const filtro_area = session.area == null ? 
+    const filtro_area = session.data.area == null ? 
       filtro_tabla[proyecto]
-      : session.area == "verbales" ? 
+      : session.data.area == "verbales" ? 
       filtro_tabla[proyecto].concat(" and pu.verbales = true") 
       : filtro_tabla[proyecto].concat("and pu.verbales = false");
 
@@ -83,6 +83,8 @@ export class BandejaService {
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
       .leftJoinAndSelect("caso.estado", "estado")
       .where(filtro_area)
+      .andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
+      .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado', 'Cobros por conexión, reconexión, reinstalación')")
       .getMany();
 
     this.logger.debug("(OK) Datos de la bandeja de entrada obtenidos");
@@ -332,7 +334,7 @@ export class BandejaService {
         const base = this.config.get<string>("agente.endpoint");
         const bucket = this.config.get<any>("s3.bucket");
         const formData = new FormData();
-        const proyecto = session.proyecto.nombre;
+        const proyecto = session.data.proyecto.nombre;
 
         const caso_folder = pqrCaso.origen.verbales == true ? 'verbales' 
           : pqrCaso.origen.oficina_virtual == true ? 'oficina_virtual' 
@@ -554,7 +556,7 @@ export class BandejaService {
       this.logger.debug("(Waiting) [Pqr] query ...");
 
       const data = JSON.parse(dto);
-      const proyecto = session.proyecto.nombre;
+      const proyecto = session.data.proyecto.nombre;
       const bucket = this.config.get<any>("s3.bucket");
 
       const pqrCaso = await this.dts.getRepository(PqrCasoEntity).findOne({
@@ -806,29 +808,5 @@ export class BandejaService {
       acum[item.descripcion] = item.id
       return acum;
     }, {});
-  }
-
-  private async scan_agente_clasificacion_semantica(rad_open: string) {
-    const command = new ScanCommand({
-      TableName: "Agente_clasificaciones_semantica",
-      FilterExpression: "rad_open = :r",
-      ExpressionAttributeValues: {
-        ':r': rad_open
-      },
-      ProjectionExpression: "payload, estado",
-    });
-
-    const result = await this.dnm.send(command);
-    return result.Items;
-  }
-
-  private async scan_agente_documentos_procesados(rad_open: string) {
-    const command = new ScanCommand({
-      TableName: "Agente_documentos_procesados",
-      ProjectionExpression: "payload, estado, rad_open"
-    });
-
-    const result = await this.dnm.send(command);
-    return result.Items;
   }
 }
