@@ -30,6 +30,9 @@ export class UsrPersonasEntity {
   @Column({ type: "int4", nullable: true })
   proyecto_id: number;
 
+  @Column({ type: "varchar", nullable: true })
+  area_id: string | null;
+
   @Column({ type: "int4", nullable: true })
   sexo_id: number;
 
@@ -48,19 +51,19 @@ export class UsrPersonasEntity {
   @Column({ type: "timestamptz", nullable: true, default: () => "CURRENT_TIMESTAMP" })
   fecha_sistema: string;
 
-  @OneToOne(() => UsrUsuariosEntity)
+  @OneToOne(() => UsrUsuariosEntity, { onDelete: "CASCADE" })
   @JoinColumn({ name: "usuario_id" })
   usuario: UsrUsuariosEntity;
 
-  @ManyToOne("RpRolesEntity", (rol: RpRolesEntity) => rol.id)
+  @ManyToOne("RpRolesEntity", (rol: RpRolesEntity) => rol.id, { onDelete: "NO ACTION" })
   @JoinColumn({ name: "rol_id" })
   rol: RpRolesEntity;
 
-  @ManyToOne("PryProyectosEntity", (pry:PryProyectosEntity) => pry.id)
+  @ManyToOne("PryProyectosEntity", (pry:PryProyectosEntity) => pry.id, { onDelete: "NO ACTION" })
   @JoinColumn({ name: "proyecto_id" })
   proyecto: PryProyectosEntity;
 
-  @ManyToOne(() => UsrSexoEntity)
+  @ManyToOne(() => UsrSexoEntity, { onDelete: "NO ACTION" })
   @JoinColumn({ name: "sexo_id" })
   sexo: UsrSexoEntity;
 }

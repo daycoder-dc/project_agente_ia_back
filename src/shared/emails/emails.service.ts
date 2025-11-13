@@ -30,6 +30,14 @@ export class EmailsService {
       }
     });
 
+    try {
+      await transport.verify();
+    }
+    catch (err) {
+      console.error("Servicio de correo electronico inoperativo:", err?.toString());
+      return;
+    }
+
     const mailConfig  = {
       from: `"No reply" <${this.configService.get<string>("smtp.auth.user")}>`,
       to: options.to,
@@ -42,7 +50,6 @@ export class EmailsService {
     try {
       if (options.template) {
         const file_path = path.join(process.cwd(),"src/shared/emails/templates",`${options.template.name}.hbs`);
-
         if (fs.existsSync(file_path)) {
           const file_buffer = fs.readFileSync(file_path);
           const template = handlebars.compile(file_buffer.toString());
@@ -53,9 +60,12 @@ export class EmailsService {
 
       return await transport.sendMail(mailConfig);
     } catch (error) {
-      throw new InternalServerErrorException("Error al envíar el correo", {
-        cause: error
-      });
+      console.error("Error al envíar el correo:", `
+        from: ${this.configService.get<string>("smtp.auth.user")}
+        to: ${options.to}
+        cc: ${options?.cc}
+        subject: ${options.subject}
+      `);
     }
   }
 }

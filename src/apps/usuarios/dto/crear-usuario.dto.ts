@@ -42,4 +42,9 @@ export class CrearUsuarioDto {
   @IsOptional()
   @IsInt()
   sexo_id?: number;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsString()
+  area_id: string | null;
 }

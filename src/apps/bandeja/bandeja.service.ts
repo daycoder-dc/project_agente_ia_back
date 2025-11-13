@@ -29,6 +29,7 @@ import { AxiosError } from "axios";
 import { Response } from "express";
 import FormData from "form-data";
 import archiver from "archiver";
+import path from "node:path";
 
 @Injectable()
 export class BandejaService {
@@ -72,11 +73,16 @@ export class BandejaService {
       "Aire": "pu.tabla_origen = 'mercurio_aire_pendientes' and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')"
     };
 
-    const pqrUnificadaRepo = this.dts.getRepository(PqrUnificadaEntity);
-    const data = await pqrUnificadaRepo.createQueryBuilder("pu")
+    const filtro_area = session.area == null ? 
+      filtro_tabla[proyecto]
+      : session.area == "verbales" ? 
+      filtro_tabla[proyecto].concat(" and pu.verbales = true") 
+      : filtro_tabla[proyecto].concat("and pu.verbales = false");
+
+    const data = await this.dts.getRepository(PqrUnificadaEntity).createQueryBuilder("pu")
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
       .leftJoinAndSelect("caso.estado", "estado")
-      .where(filtro_tabla[proyecto])
+      .where(filtro_area)
       .getMany();
 
     this.logger.debug("(OK) Datos de la bandeja de entrada obtenidos");
@@ -327,21 +333,28 @@ export class BandejaService {
         const bucket = this.config.get<any>("s3.bucket");
         const formData = new FormData();
         const proyecto = session.proyecto.nombre;
+
+        const caso_folder = pqrCaso.origen.verbales == true ? 'verbales' 
+          : pqrCaso.origen.oficina_virtual == true ? 'oficina_virtual' 
+          : 'escritas';
+
+        const rad_folder = pqrCaso.origen.rad_open || "unknow";
+
         const carpeta_pqr: Record<string, string> = {
-          'Aire': `Central_De_Escritos/Air-e/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/adjuntos`,
-          'Afinia': `Central_De_Escritos/Afinia/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/adjuntos`
+          'Aire': path.join("Central_De_Escritos/Air-e/01_raw_data", caso_folder , rad_folder),
+          'Afinia': path.join("Central_De_Escritos/Afinia/01_raw_data", caso_folder, rad_folder)
         };
 
         const file_ext = attachment.originalname.match(/\.[a-z]{3,}$/)?.at(0);
-        const file_id = `${pqrCaso.origen.rad_open}_${this.timeStamp()}`
-        const file_path = `${carpeta_pqr[proyecto]}/${file_id}${file_ext}`;
+        const file_name = `${pqrCaso.origen.rad_open}_abjunto_${chat.tipo_anexo}_${this.timeStamp()}${file_ext}`;
+        const file_path = `${carpeta_pqr[proyecto]}/${file_name}`;
 
         const command = new PutObjectCommand({
           Bucket: bucket,
           Key: file_path,
           Body: attachment.buffer,
           ContentType: attachment.mimetype,
-          ContentDisposition: `attachment; filename="${this.normalize_text(attachment.originalname)}"`
+          ContentDisposition: `attachment; filename="${file_name}"`
         });
 
         await this.s3.send(command);
@@ -560,14 +573,20 @@ export class BandejaService {
 
       this.logger.debug("(OK) [Estados] query");
 
+      const caso_folder = pqrCaso.origen.verbales == true ? 'verbales' 
+        : pqrCaso.origen.oficina_virtual == true ? 'oficina_virtual' 
+        : 'escritas';
+
+      const rad_folder = pqrCaso.origen.rad_open || "unknow";
+
       const carpeta_pqr: Record<string, string> = {
-        'Aire': `Central_De_Escritos/Air-e/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/documentos_principales`,
-        'Afinia': `Central_De_Escritos/Afinia/01_raw_data/mercurio/${pqrCaso.origen.rad_open}/documentos_principales`
+        'Aire': path.join("Central_De_Escritos/Air-e/01_raw_data", caso_folder , rad_folder),
+        'Afinia': path.join("Central_De_Escritos/Afinia/01_raw_data", caso_folder, rad_folder)
       };
 
       const file_ext = file.originalname.match(/\.[a-z]{3,}$/)?.at(0);
-      const file_id = `${pqrCaso.origen.rad_open}_${this.timeStamp()}`
-      const file_path = `${carpeta_pqr[proyecto]}/${file_id}${file_ext}`;
+      const file_name = `${pqrCaso.origen.rad_open}_${this.timeStamp()}${file_ext}`;
+      const file_path = `${carpeta_pqr[proyecto]}/${file_name}`;
 
       this.logger.debug("(Waiting) [Bucket] file uploading ...");
 
@@ -576,7 +595,7 @@ export class BandejaService {
         Key: file_path,
         Body: file.buffer,
         ContentType: file.mimetype,
-        ContentDisposition: `attachment; filename="${this.normalize_text(file.originalname)}"`
+        ContentDisposition: `attachment; filename="${file_name}"`
       });
 
       await this.s3.send(command);
