@@ -89,6 +89,18 @@ export class BandejaService {
 
     this.logger.debug("(OK) Datos de la bandeja de entrada obtenidos");
 
+    const toISODate = (date: Date | string | null) => {
+      if (date == null) {
+        return null;
+      }
+
+      const _date = (date instanceof Date) ? date : new Date(date);
+      const year = _date.getFullYear();
+      const month = String(_date.getMonth() + 1).padStart(2, '0');
+      const day = String(_date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
     return data.map(item => ({
       id: item.id,
       tabla_origen: item.tabla_origen,
@@ -98,8 +110,8 @@ export class BandejaService {
       tipo_pqr: item.tipo_pqr,
       nic: item.nic,
       dias_habiles: item.dia_habiles,
-      fecha_vencimiento: item.fecha_vencimiento,
-      fecha_radicacion: item.fecha_radicacion,
+      fecha_vencimiento: toISODate(item.fecha_vencimiento),
+      fecha_radicacion: toISODate(item.fecha_radicacion),
       resumen_caso: item.observacion,
       verbales: item.verbales,
       oficina_virtual: item.oficina_virtual,
@@ -465,7 +477,7 @@ export class BandejaService {
               }
             });
       
-            this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id, rad_open: pqrCaso.origen.rad_open });
+            this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.data.id, rad_open: pqrCaso.origen.rad_open });
             this.logger.debug("(Finish) [Attachment] - file");
           }
         });
@@ -629,7 +641,7 @@ export class BandejaService {
       });
 
       this.logger.debug("(Finish) [Pqr upload]");
-      this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.id });
+      this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.data.id, rad_open: pqrCaso.origen.rad_open });
 
       this.escritos.process_fisico(session, file_path, file.originalname, pqrCaso.id, pqrCaso.origen.rad_open!, estado);
     }
