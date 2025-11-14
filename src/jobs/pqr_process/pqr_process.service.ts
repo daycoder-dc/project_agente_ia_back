@@ -46,7 +46,9 @@ export class PqrProcessService {
       left join data_general.registros_ov_s3 rov on rov.numero_reclamo_sgc = pu.rad_open
       where not exists (select 1 from hla_adm.pqr_caso pc where pc.origen_id = pu.id) 
       and (pu.verbales = true or pu.oficina_virtual = true) 
-      and pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales') and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')
+      and pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales') 
+      and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')
+      and pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado', 'Cobros por conexión, reconexión, reinstalación')
       order by pu.fecha_radicacion desc limit 1;
     `);
 
@@ -138,7 +140,7 @@ export class PqrProcessService {
    * Ejecuta cada hora, y realiza la validación y actualización de estado
    * para casos con carta proyectada
    */
-  @Cron("0 0 * * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
+  @Cron("0 */5 * * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
   async casos_carta_proyectada() {
     const query = await this.dts.query<any[]>(`
       select pc.id, pu.rad_open from hla_adm.pqr_caso pc 
