@@ -1,7 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn } from "typeorm";
 import { PqrUnificadaEntity } from "./pqr_unificada";
 
-@Entity({ schema: "data_general", name: "registros_response_s3" })
+@Entity({ schema: "data_general", name: "registros_response_s3", synchronize: false })
 export class PqrRegistrosResponseS3Entity {
   @PrimaryGeneratedColumn()
   id: number;
@@ -68,6 +68,9 @@ export class PqrRegistrosResponseS3Entity {
 
   @Column({ type: "varchar", nullable: true })
   numero_reclamo_sgc: string | null;
+
+  @Column({ type: "int4", nullable: true, default: 1 })
+  version_archivo: number;
 
   @OneToOne(() => PqrUnificadaEntity, { createForeignKeyConstraints: false })
   @JoinColumn({ name: "numero_reclamo_sgc", referencedColumnName: "rad_open" })

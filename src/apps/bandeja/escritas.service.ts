@@ -247,20 +247,13 @@ export class EscritosServices {
         this.gateway.server.emit("CHAT_MODELO_COMPLETE", { id: session.data.id, rad_open: rad_open });
       },
       error: (error) => {
-        if (error instanceof AxiosError) {
-          this.gateway.server.emit("MODEL_PQR_ERROR", { 
-            id: session.data.id,
-            rad_open: rad_open,
-            message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
-          });
-        }
-        else {
-          this.gateway.server.emit("MODEL_PQR_ERROR", { 
-            id: session.data.id,
-            rad_open: rad_open,
-            message: "Ocurrio un error en la comunicación con el modelo IA"
-          });
-        }
+        this.logger.error("[Modelo IA] - request %s", error?.toString());
+        
+        this.gateway.server.emit("MODEL_CHAT_ERROR", { 
+          id: session.data.id,
+          rad_open: rad_open,
+          message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
+        });
       }
     });
   }

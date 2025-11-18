@@ -1,10 +1,12 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { IsArray, IsInt, IsNotEmpty } from "class-validator";
 
 @ApiSchema({ name: "BandejaResponse" })
 export class BandejaDto {
   @ApiProperty()
   id: number;
+
+  @ApiProperty()
+  paso: number | null;
 
   @ApiProperty()
   tabla_origen: string;

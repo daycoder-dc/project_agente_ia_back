@@ -1,9 +1,10 @@
 import { BadRequestException, HttpException, HttpStatus, 
   Inject, Injectable, InternalServerErrorException, Logger, StreamableFile} from "@nestjs/common";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { PqrRegistrosEscritasS3 } from "./entity/pqr_registros_escritas_s3";
 import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
-import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
-import { DYNAMO_CLIENT } from "@shared/aws-dynamo/aws-dynamo.module";
+import { PqrRegistrosVerbalesS3 } from "./entity/pqr_registros_verbales_s3";
+import { PqrRegistroOvS3Entity } from "./entity/pqr_registros_ov_s3";
 import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
@@ -34,7 +35,6 @@ import path from "node:path";
 @Injectable()
 export class BandejaService {
   constructor(
-    @Inject(DYNAMO_CLIENT) private readonly dnm: DynamoDBDocumentClient,
     @Inject(S3_CLIENT) private readonly s3: S3Client,
     private readonly gateway: EventsGatewaySocket,
     private readonly escritos: EscritosServices,
@@ -117,6 +117,7 @@ export class BandejaService {
       oficina_virtual: item.oficina_virtual,
       carta_url: item.caso?.carta_url || null,
       desicion: item.caso?.agente_decision || null,
+      paso: item.paso,
       estado_agente: item.verbales == true || item.oficina_virtual == true ?
         item.caso?.estado?.descripcion || "Pendiente Procesar" :
         item.caso?.estado?.descripcion || "Pendiente pdf. PQR",
@@ -223,9 +224,11 @@ export class BandejaService {
 
       this.logger.debug("(OK) [Pqr] query");
 
-      /** Cargue temporal de la carta proyectada */
+      /** Cargue de la carta proyectada */
       if (pqr_caso.estado_id == pqrEstado["Procesado - Clasificado"]) {
-        const carta_ruta = pqr_caso.origen?.registro_carta?.clave_s3 || null;
+        
+        pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
+        const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
         const current_time = new Date();
 
         if (carta_ruta) {
@@ -479,8 +482,61 @@ export class BandejaService {
       
             this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.data.id, rad_open: pqrCaso.origen.rad_open });
             this.logger.debug("(Finish) [Attachment] - file");
+          },
+          error: (err) => {
+            this.logger.error("[Modelo IA] - request %s", err?.toString());
+
+            this.gateway.server.emit("MODEL_CHAT_ERROR", { 
+              id: session.data.id,
+              rad_open: pqrCaso.origen.rad_open,
+              message: err.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
+            });
           }
         });
+
+        {
+          this.logger.debug("(trigger) registro de anexos ...")
+          this.dts.transaction(async (manager) => {
+            switch (caso_folder) {
+              case "escritas":
+                await manager.save(PqrRegistrosEscritasS3, {
+                  nombre_archivo: file_name,
+                  tipo_archivo: attachment.mimetype,
+                  tamano_archivo: attachment.size,
+                  clave_s3: file_path,
+                  empresa: session.data.proyecto.nombre,
+                  tipo_contenido: "adjunto",
+                  origen_carga: "user",
+                  numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
+                });
+                break;
+              case "verbales":
+                await manager.save(PqrRegistrosVerbalesS3, {
+                  nombre_archivo: file_name,
+                  tipo_archivo: attachment.mimetype,
+                  tamano_archivo: attachment.size,
+                  clave_s3: file_path,
+                  empresa: session.data.proyecto.nombre,
+                  tipo_contenido: "adjunto",
+                  origen_carga: "user",
+                  numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
+                });
+                break;
+              case "oficina_virtual":
+                await manager.save(PqrRegistroOvS3Entity, {
+                  nombre_archivo: file_name,
+                  tipo_archivo: attachment.mimetype,
+                  tamano_archivo: attachment.size,
+                  clave_s3: file_path,
+                  empresa: session.data.proyecto.nombre,
+                  tipo_contenido: "adjunto",
+                  origen_carga: "user",
+                  numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
+                });
+                break;
+            }
+          });
+        }
       }
       else {
         if (pqrCaso.origen.verbales == true) {
@@ -495,8 +551,6 @@ export class BandejaService {
       }
     }
     catch (error) {
-      this.logger.error(error?.toString());
-
       if (error instanceof AxiosError) {
         throw new HttpException(error.message, error.status || HttpStatus.BAD_REQUEST, { cause: error.cause });
       }
@@ -642,8 +696,23 @@ export class BandejaService {
 
       this.logger.debug("(Finish) [Pqr upload]");
       this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.data.id, rad_open: pqrCaso.origen.rad_open });
-
       this.escritos.process_fisico(session, file_path, file.originalname, pqrCaso.id, pqrCaso.origen.rad_open!, estado);
+
+      {
+        this.logger.debug("(trigger) registro de anexos ...")
+        this.dts.transaction(async (manager) => {
+          await manager.save(PqrRegistrosEscritasS3, {
+            nombre_archivo: file_name,
+            tipo_archivo: file.mimetype,
+            tamano_archivo: file.size,
+            clave_s3: file_path,
+            empresa: session.data.proyecto.nombre,
+            tipo_contenido: "adjunto",
+            origen_carga: "user",
+            numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
+          });
+        });
+      }
     }
     catch (error) {
       if (error instanceof HttpException) {
@@ -748,7 +817,8 @@ export class BandejaService {
       for (const caso of casos) {
         this.logger.debug(`[download_zip] - caso: ${caso.rad_open} -- descarga`);
 
-        const ruta = caso.registro_carta?.clave_s3
+        caso?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
+        const ruta = caso.registro_carta?.at(-1)?.clave_s3 || null;
         if (ruta) {
           const command = new GetObjectCommand({
             Bucket: this.config.get<string>("s3.bucket"),

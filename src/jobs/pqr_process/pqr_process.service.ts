@@ -349,7 +349,8 @@ export class PqrProcessService {
       .getOne();
 
     if (pqr_caso && pqr_caso.estado_id == PROCESADO_CLASIFICADO) {
-      const carta_ruta = pqr_caso.origen?.registro_carta?.clave_s3 || null;
+      pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
+      const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
       const current_time = new Date();
 
       if (carta_ruta) {
