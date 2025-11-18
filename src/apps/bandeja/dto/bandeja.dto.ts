@@ -6,6 +6,9 @@ export class BandejaDto {
   id: number;
 
   @ApiProperty()
+  paso: number | null;
+
+  @ApiProperty()
   tabla_origen: string;
 
   @ApiProperty()
@@ -52,9 +55,6 @@ export class BandejaDto {
 
   @ApiProperty()
   carta_url: string | null;
-
-  @ApiProperty()
-  pasos: number | null;
 }
 
 @ApiSchema({ name: "BandejaPqrInfoResponse" })

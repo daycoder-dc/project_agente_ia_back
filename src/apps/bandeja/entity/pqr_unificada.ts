@@ -12,7 +12,7 @@ export class PqrUnificadaEntity {
   tabla_origen: string;
 
   @Column({ type: "int4", nullable: true })
-  pasos: number | null;
+  paso: number | null;
 
   @Column({ type: 'varchar', length: 50, nullable: true })
   rad_open: string | null;

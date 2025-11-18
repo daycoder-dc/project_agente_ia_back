@@ -117,7 +117,7 @@ export class BandejaService {
       oficina_virtual: item.oficina_virtual,
       carta_url: item.caso?.carta_url || null,
       desicion: item.caso?.agente_decision || null,
-      pasos: item.pasos,
+      paso: item.paso,
       estado_agente: item.verbales == true || item.oficina_virtual == true ?
         item.caso?.estado?.descripcion || "Pendiente Procesar" :
         item.caso?.estado?.descripcion || "Pendiente pdf. PQR",
