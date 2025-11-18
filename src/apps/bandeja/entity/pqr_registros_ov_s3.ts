@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import { PqrUnificadaEntity } from "./pqr_unificada";
 
-@Entity({ schema: "data_general", name: "registros_ov_s3" })
+@Entity({ schema: "data_general", name: "registros_ov_s3", synchronize: false })
 export class PqrRegistroOvS3Entity {
   @PrimaryGeneratedColumn()
   id: number;

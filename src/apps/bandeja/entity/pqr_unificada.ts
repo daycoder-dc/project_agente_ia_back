@@ -1,15 +1,18 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToOne, OneToMany } from 'typeorm';
 import { PqrRegistrosResponseS3Entity } from './pqr_registros_response_s3';
 import type { PqrRegistroOvS3Entity } from './pqr_registros_ov_s3';
 import type { PqrCasoEntity } from './pqr-caso';
 
-@Entity({ schema: 'data_general', name: 'pqr_unificada' })
+@Entity({ schema: 'data_general', name: 'pqr_unificada', synchronize: false })
 export class PqrUnificadaEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
   @Column({ type: 'varchar', length: 50 })
   tabla_origen: string;
+
+  @Column({ type: "int4", nullable: true })
+  pasos: number | null;
 
   @Column({ type: 'varchar', length: 50, nullable: true })
   rad_open: string | null;
@@ -53,6 +56,6 @@ export class PqrUnificadaEntity {
   @OneToOne("PqrRegistroOvS3Entity", (rel: PqrRegistroOvS3Entity) => rel.origen)
   registros_ov: PqrRegistroOvS3Entity | null;
 
-  @OneToOne("PqrRegistrosResponseS3Entity", (rel: PqrRegistrosResponseS3Entity) => rel.origen)
-  registro_carta: PqrRegistrosResponseS3Entity | null;
+  @OneToMany("PqrRegistrosResponseS3Entity", (rel: PqrRegistrosResponseS3Entity) => rel.origen)
+  registro_carta: PqrRegistrosResponseS3Entity[] | null;
 }

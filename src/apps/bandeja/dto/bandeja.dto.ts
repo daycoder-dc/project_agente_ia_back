@@ -1,5 +1,4 @@
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { IsArray, IsInt, IsNotEmpty } from "class-validator";
 
 @ApiSchema({ name: "BandejaResponse" })
 export class BandejaDto {
@@ -53,6 +52,9 @@ export class BandejaDto {
 
   @ApiProperty()
   carta_url: string | null;
+
+  @ApiProperty()
+  pasos: number | null;
 }
 
 @ApiSchema({ name: "BandejaPqrInfoResponse" })
