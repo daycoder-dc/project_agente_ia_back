@@ -12,11 +12,7 @@
     "start:pdf": "uvicorn servers.pdf_convert_server:app --host 127.0.0.1 --port 3201"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.911.0",
     "@aws-sdk/client-s3": "^3.906.0",
-    "@aws-sdk/lib-dynamodb": "^3.911.0",
-    "@aws-sdk/util-dynamodb": "^3.911.0",
-    "@google/genai": "^1.21.0",
     "@nest-lab/throttler-storage-redis": "^1.1.0",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/common": "^11.0.1",
@@ -38,7 +34,6 @@
     "class-validator": "^0.14.2",
     "connect-redis": "^9.0.0",
     "cookie-parser": "^1.4.7",
-    "csrf-csrf": "^4.0.3",
     "exceljs": "^4.4.0",
     "express-session": "^1.18.2",
     "form-data": "^4.0.4",
@@ -73,7 +68,6 @@
     "@types/express": "^5.0.0",
     "@types/express-session": "^1.18.2",
     "@types/jest": "^30.0.0",
-    "@types/morgan": "^1.9.10",
     "@types/multer": "^2.0.0",
     "@types/node": "^22.10.7",
     "@types/nodemailer": "^7.0.1",

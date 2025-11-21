@@ -2,7 +2,6 @@ import { EventsGatewayModule } from "@shared/events-gateway/events-gateway.modul
 import { PqrRegistrosResponseS3Entity } from "./entity/pqr_registros_response_s3";
 import { PqrRegistrosVerbalesS3 } from "./entity/pqr_registros_verbales_s3";
 import { PqrRegistrosEscritasS3 } from "./entity/pqr_registros_escritas_s3";
-import { AWSDynamoDbModule } from "@shared/aws-dynamo/aws-dynamo.module";
 import { PqrRegistroOvS3Entity } from "./entity/pqr_registros_ov_s3";
 import { PqrUnificadaEntity } from "./entity/pqr_unificada";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
@@ -24,7 +23,6 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    AWSDynamoDbModule,
     ConfigModule,
     AWSS3Module,
     HttpModule,
