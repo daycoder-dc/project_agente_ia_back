@@ -1,4 +1,5 @@
 import { EventsGatewayModule } from '@shared/events-gateway/events-gateway.module';
+import { DocProcessModule } from '@jobs/doc_process/doc_process.module';
 import { PqrProcessModule } from '@jobs/pqr_process/pqr_process.module';
 import { UbicacionesModule } from './ubicaciones/ubicaciones.module';
 import { ProyectosModule } from './proyectos/proyectos.module';
@@ -33,7 +34,8 @@ import { Module } from '@nestjs/common';
     AuthModule,
     ProyectosModule,
     BandejaModule,
-    PqrProcessModule
+    PqrProcessModule,
+    DocProcessModule
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

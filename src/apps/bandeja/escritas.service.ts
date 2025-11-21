@@ -134,7 +134,7 @@ export class EscritosServices {
   
               await manager.update(PqrCasoEntity, { id: caso_id }, {
                 agente_pclaves: res.data.processing_data?.keywords.join(",") || null,
-                agente_lectura: res.data.processing_data?.claim_summary || null,
+                agente_lectura: res.data.processing_data?.raw_text || null,
                 agente_clasificacion: clasificacion,
                 agente_decision: desicion || null,
                 agente_session_id: res.data?.session_id || null,

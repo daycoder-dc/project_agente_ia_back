@@ -48,7 +48,10 @@ export class PqrProcessService {
       and (pu.verbales = true or pu.oficina_virtual = true) 
       and pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales') 
       and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')
-      and pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado', 'Cobros por conexión, reconexión, reinstalación')
+      and pu.tipo_pqr in (
+        'Inconformidad con el consumo o producción facturado', 
+        'Cobros por conexión, reconexión, reinstalación'
+      )
       order by pu.fecha_radicacion desc limit 1;
     `);
 
@@ -217,7 +220,7 @@ export class PqrProcessService {
 
               await manager.update(PqrCasoEntity, { id: caso_id }, {
                 agente_pclaves: res.data.processing_data?.keywords?.join(",") || null,
-                agente_lectura: res.data.processing_data?.claim_summary || null,
+                agente_lectura: res.data.processing_data?.raw_text || null,
                 agente_clasificacion: clasificacion,
                 agente_decision: desicion || null,
                 agente_session_id: res.data?.session_id || null,
@@ -309,7 +312,7 @@ export class PqrProcessService {
 
               await manager.update(PqrCasoEntity, { id: caso_id }, {
                 agente_pclaves: res.data.processing_data?.keywords?.join(",") || null,
-                agente_lectura: res.data.processing_data?.claim_summary || null,
+                agente_lectura: res.data.processing_data?.raw_text || null,
                 agente_clasificacion: clasificacion,
                 agente_decision: desicion || null,
                 agente_session_id: res.data?.session_id || null,
