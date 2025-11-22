@@ -5,8 +5,10 @@ import { ProcessVerbalesDto } from "@app/bandeja/params/process_verbales_dto";
 import { ProcessFisicoDto } from "@app/bandeja/params/process_fisico_dto";
 import { PqrChecklistEntity } from "@app/bandeja/entity/pqr-checklist";
 import { PqrHistorialEntity } from "@app/bandeja/entity/pqr-historial";
+import { CHECKLIST_ITEMS } from "src/utils/pqr_checklist_items";
 import { PqrChatEntity } from "@app/bandeja/entity/pqr-chat";
 import { PqrCasoEntity } from "@app/bandeja/entity/pqr-caso";
+import { PqrEstadoEnum } from "src/utils/pqr_estados_enum";
 import { S3_CLIENT } from "@shared/aws-s3/aws-s3.module";
 import { ConfigService } from "@nestjs/config";
 import { HttpService } from "@nestjs/axios";
@@ -16,10 +18,6 @@ import { DataSource } from "typeorm";
 import { lastValueFrom } from "rxjs";
 import FormData from "form-data";
 import path from "node:path";
-
-const PENDIENTE_PROCESAR = 2;
-const PROCESADO_CLASIFICADO = 3;
-const CARTA_PROYECTADA = 8;
 
 @Injectable()
 export class PqrProcessService {
@@ -33,6 +31,7 @@ export class PqrProcessService {
   private readonly logger = new Logger(PqrProcessService.name);
   private isHealthCronRunning = false;
   private set_cookies: string[] = [];
+  private escritos_bussy = false;
 
   /**
     * Ejecuta cada minuto, y realiza para cada caso el flujo del procesamiento con el modelo.
@@ -45,11 +44,6 @@ export class PqrProcessService {
       this.logger.log(`(casos_pendientes) está deshabilitado`);
       return;
     }
-
-    const items = [
-      "Nombre del reclamante", "NIC", "Correo electrónico", 
-      "Dirección fisíca", "Ortografía", "Sintaxis", "Texo legal"
-    ];
 
     const query = await this.dts.query<any[]>(`
       select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion 
@@ -81,30 +75,30 @@ export class PqrProcessService {
           pqr_archivo_tipo: is_ov ? 'application/pdf' : null,
           origen_id: item.id,
           procesando: true,
-          estado_id: PENDIENTE_PROCESAR
+          estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR
         });
 
         {
           /** registro del historial de estado */
           await manager.save(PqrHistorialEntity, { 
-            caso_id: caso.id, estado_id: PENDIENTE_PROCESAR, 
+            caso_id: caso.id, estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR, 
             marcado: true,
             fecha_marcado: current_time.toISOString()
           });
         
           await manager.save(PqrHistorialEntity, { 
             caso_id: caso.id, 
-            estado_id: PROCESADO_CLASIFICADO
+            estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
           });
           
           await manager.save(PqrHistorialEntity, { 
             caso_id: caso.id, 
-            estado_id: CARTA_PROYECTADA 
+            estado_id: PqrEstadoEnum.CARTA_PROYECTADA 
           });
         }
 
         /** registro del checklist */
-        for (const descripcion of items) {
+        for (const descripcion of CHECKLIST_ITEMS) {
           await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
         }
 
@@ -173,17 +167,16 @@ export class PqrProcessService {
   /**
    * Se Ejecuta cada 2 minutos para procesar los casos escritos pendiente por cargar pqr
    */
-  @Cron("0 */2 * * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == '' })
+  @Cron("0 * * * * *", { timeZone: "America/Bogota", disabled: process.env.SERVER_ENV == 'dev' })
   async casos_escritos() {
-    this.logger.log("✅ [info] casos_escritos -- it's working!");
+    if (this.escritos_bussy) return;
 
     const base = this.config.get<any>("mercurio.base");
     const bucket = this.config.get<any>("s3.bucket");
     const cookie = this.getCookie("JSESSIONID");
 
     if (cookie)  {
-      this.logger.log("✅ Session verify");
-      this.logger.log("⌛ Query - casos escritos ...");
+      this.escritos_bussy = true;
 
       const data = await this.dts.query<any[]>(`
         select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo,
@@ -211,13 +204,15 @@ export class PqrProcessService {
           await lastValueFrom(this.http.get(url, { headers: { 'Cookie': cookie } })) 
         }
         catch (err) {
-          this.logger.error(`❌ Error al generar el archivo -- ${err?.toString()}`);
+          this.escritos_bussy = false;
+          this.logger.error(`❌ [Error] casos_escritos -- ${err?.toString()}`);
         }
 
         await this.sleep(3);
 
         try {
           this.logger.log(`✅ [info] petición de descarga de archivo ... `);
+
           const path_file = `${base}/imagenesapp/recibidos/${item.rad_mercurio}.pdf`
 
           const res = await lastValueFrom(this.http.get(path_file, { 
@@ -230,7 +225,7 @@ export class PqrProcessService {
           const file_name = `${item.rad_open}_${this.timeStamp()}.pdf`;
           const file_path = path.join(folder, file_name);
 
-          this.logger.debug("(Waiting) [Bucket] file uploading ...");
+          this.logger.log("✅ [info] bucket file uploading ...");
 
           const command = new PutObjectCommand({
             Bucket: bucket,
@@ -242,12 +237,12 @@ export class PqrProcessService {
 
           await this.s3.send(command);
 
-          this.logger.debug("(OK) [Bucket] file uploaded");
+          this.logger.log("✅ [info] bucket file uploaded");
           
           await this.dts.transaction(async (manager) => {
             const current_time = new Date();
 
-            this.logger.debug("(Waiting) [Pqr] inserting ...");
+            this.logger.log("✅ [info] pqr inserting ...");
 
             /** registro del caso pqr */
             const caso = await manager.save(PqrCasoEntity, {
@@ -256,40 +251,46 @@ export class PqrProcessService {
               pqr_archivo_ruta: file_path,
               pqr_archivo_tipo: 'application/pdf',
               origen_id: item.id,
-              estado_id: PENDIENTE_PROCESAR
+              estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR
             });
 
-            this.logger.debug("(OK) [Pqr] inserted");
+            this.logger.log("✅ [info] pqr inserted");
             
             {
-              this.logger.debug("(Wating) [Historico] inserting ...");
+              this.logger.log("✅ [info] historico inserting ...");
 
-              await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: PENDIENTE_PROCESAR, marcado: true, fecha_marcado: current_time.toISOString() });
-              await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: PROCESADO_CLASIFICADO });
-              await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: CARTA_PROYECTADA });
+              await manager.save(PqrHistorialEntity, { 
+                caso_id: caso.id, 
+                estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR, 
+                marcado: true, 
+                fecha_marcado: current_time.toISOString() });
 
-              this.logger.debug("(OK) [historico] -- inserted");
+              await manager.save(PqrHistorialEntity, { 
+                caso_id: caso.id, 
+                estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO });
+
+              await manager.save(PqrHistorialEntity, { 
+                caso_id: caso.id, estado_id: PqrEstadoEnum.CARTA_PROYECTADA });
+
+              this.logger.log("✅ [info] historico inserted");
             }
 
             {
-              this.logger.debug("(Waiting) [Checklist] inserting ...");
+              this.logger.log("✅ [info] checklist inserting ...");
 
-              const items = [
-                "Nombre del reclamante", "NIC", "Correo electrónico", 
-                "Dirección fisíca", "Ortografía", "Sintaxis", "Texo legal"
-              ];
-
-              for (const descripcion of items) {
+              for (const descripcion of CHECKLIST_ITEMS) {
                 await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
-                this.logger.debug(`(OK) [Checklist]: item -> ${descripcion} inserted`);
+                this.logger.log(`(OK) [Checklist]: item -> ${descripcion} inserted`);
               }
             }
 
-            this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open)
+            this.escritos_bussy = false;
+            this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
           });
         }
         catch (err) {
-          this.logger.error(`❌ Error al descargar el archivo -- ${err?.toString()}`);
+          this.escritos_bussy = false;
+          this.logger.error(`❌ [Error] casos_escritos -- ${err?.toString()}`);
 
           if (err instanceof HttpException) {
             if (err.getStatus() == HttpStatus.UNAUTHORIZED) {
@@ -328,7 +329,7 @@ export class PqrProcessService {
             /** actualiza el historial de casos */
             await manager.update(PqrHistorialEntity, { 
               caso_id: caso_id, 
-              estado_id: PROCESADO_CLASIFICADO
+              estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
             }, { marcado: true, fecha_marcado: current_time.toISOString() });
 
             /** actualiza el checklist */
@@ -353,7 +354,8 @@ export class PqrProcessService {
                 `2. ${res.data.processing_data?.claim_subcategory}\n`
               ].join("");
 
-              const findByString = "Decision RDS (Tipología):"
+              const findByString = "Decisión:";
+
               const desicion = res.data.checklist
                 ?.find((item) => item.startsWith(findByString))
                 ?.replace(findByString, "")
@@ -373,7 +375,7 @@ export class PqrProcessService {
                 procesado: true,
                 procesando: false,
                 procesado_error: false,
-                estado_id: PROCESADO_CLASIFICADO
+                estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
               });
             }
 
@@ -420,7 +422,7 @@ export class PqrProcessService {
             /** actualiza el historial de casos */
             await manager.update(PqrHistorialEntity, { 
               caso_id: caso_id, 
-              estado_id: PROCESADO_CLASIFICADO
+              estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
             }, { marcado: true, fecha_marcado: current_time.toISOString() });
 
             /** actualiza el checklist */
@@ -445,7 +447,8 @@ export class PqrProcessService {
                 `2. ${res.data.processing_data?.claim_subcategory}\n`
               ].join("");
 
-              const findByString = "Decision RDS (Tipología):"
+              const findByString = "Decisión:";
+
               const desicion = res.data.checklist
                 ?.find((item) => item.startsWith(findByString))
                 ?.replace(findByString, "")
@@ -465,7 +468,7 @@ export class PqrProcessService {
                 procesado: true,
                 procesando: false,
                 procesado_error: false,
-                estado_id: PROCESADO_CLASIFICADO
+                estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
               });
             }
 
@@ -489,8 +492,8 @@ export class PqrProcessService {
     const base = this.config.get<string>("agente.endpoint");
     const bucket = this.config.get<any>("s3.bucket");
 
-    this.logger.debug("(Init) Escritas.");
-    this.logger.debug("(Waiting) [S3] downloading file ...");
+    this.logger.log("(Init) Escritas.");
+    this.logger.log("(Waiting) [S3] downloading file ...");
 
     const command = new GetObjectCommand({
       Bucket: bucket,
@@ -505,14 +508,14 @@ export class PqrProcessService {
 
     const file = await Body.transformToByteArray();
 
-    this.logger.debug("(OK) [S3] file downloaded");
+    this.logger.log("(OK) [S3] file downloaded");
 
     const data = new FormData();
     data.append("pdf_file", Buffer.from(file), nombre_archivo);
     data.append("rad_open", rad_open);
     data.append("session_id", "");
 
-    this.logger.debug("(Waiting) [Agente IA] - request ...");
+    this.logger.log("(Waiting) [Agente IA] - request ...");
 
     await this.dts.transaction(async (manager) => {
       await manager.update(PqrCasoEntity, { id: caso_id }, { procesando: true });
@@ -529,10 +532,10 @@ export class PqrProcessService {
         if (res.data?.processing_data) {
           const current_time = new Date();
           
-          this.logger.debug("(OK) [Agente IA] - response.");
+          this.logger.log("(OK) [Agente IA] - response.");
 
           await this.dts.transaction(async (manager) => {
-            this.logger.debug("(Waiting) [Chat] - inserting ...");
+            this.logger.log("(Waiting) [Chat] - inserting ...");
 
             {
               await manager.save(PqrChatEntity, {
@@ -543,21 +546,21 @@ export class PqrProcessService {
                 text: res.data?.welcome_message
               });
   
-              this.logger.debug("(OK) [Chat] - inserted");
+              this.logger.log("(OK) [Chat] - inserted");
             }
 
-            this.logger.debug("(Waiting) [Historial] inserting ...");
+            this.logger.log("(Waiting) [Historial] inserting ...");
 
             {
               await manager.update(PqrHistorialEntity, { 
                 caso_id: caso_id, 
-                estado_id: PROCESADO_CLASIFICADO
+                estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
               }, { marcado: true, fecha_marcado: current_time.toISOString() });
   
-              this.logger.debug("(OK) [Historial] - inserted");
+              this.logger.log("(OK) [Historial] - inserted");
             }
 
-            this.logger.debug("(Waiting) [Checklist] updating ...");
+            this.logger.log("(Waiting) [Checklist] updating ...");
 
             {
               const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
@@ -569,12 +572,12 @@ export class PqrProcessService {
               for (const item of historico_checklist) {
                 if (passed_items.some(it => it && (new RegExp(`[${it}]+`, 'i')).test(item.descripcion))) {
                   await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
-                  this.logger.debug(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
+                  this.logger.log(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
                 }
               }
             }
 
-            this.logger.debug("(Waiting) [PQR] - updating ...");
+            this.logger.log("(Waiting) [PQR] - updating ...");
 
             {
               const clasificacion = [
@@ -602,21 +605,21 @@ export class PqrProcessService {
                 procesado: true,
                 procesando: false,
                 procesado_error: false,
-                estado_id: PROCESADO_CLASIFICADO
+                estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
               });
   
-              this.logger.debug("(OK) [PQR] updated");
+              this.logger.log("(OK) [PQR] updated");
             }
           });
           
-          this.logger.debug("(Finish) [Escritas]");
+          this.logger.log("(Finish) [Escritas]");
         }
         else {
           await this.dts.transaction(async (manager) => {
             await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true });
           });
 
-          this.logger.debug("(Fail) [Agente IA]");
+          this.logger.log("(Fail) [Agente IA]");
         }
       },
       error: async (error) => {
@@ -624,7 +627,7 @@ export class PqrProcessService {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true });
         });
 
-        this.logger.debug("(Fail) [Agente IA]");
+        this.logger.log("(Fail) [Agente IA]");
       }
     });
   }
@@ -637,7 +640,7 @@ export class PqrProcessService {
       .where("pqr.eliminado = false and pqr.id = :caso_id", { caso_id })
       .getOne();
 
-    if (pqr_caso && pqr_caso.estado_id == PROCESADO_CLASIFICADO) {
+    if (pqr_caso && pqr_caso.estado_id == PqrEstadoEnum.PROCESADO_CLASIFICADO) {
       pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
       const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
       const current_time = new Date();
@@ -645,13 +648,13 @@ export class PqrProcessService {
       if (carta_ruta) {
         await this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
-            estado_id: CARTA_PROYECTADA,
+            estado_id: PqrEstadoEnum.CARTA_PROYECTADA,
             carta_url: carta_ruta
           });
 
           await manager.update(PqrHistorialEntity, { 
             caso_id: pqr_caso.id, 
-            estado_id: CARTA_PROYECTADA
+            estado_id: PqrEstadoEnum.CARTA_PROYECTADA
           }, { marcado: true, fecha_marcado: current_time.toISOString() });
 
           this.logger.log(`[OK] rad open: ${rad_open} - carta proyectada`);
