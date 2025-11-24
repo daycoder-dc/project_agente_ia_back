@@ -119,7 +119,7 @@ export class PqrProcessService {
         select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, pu.fecha_radicacion, pu.rad_mercurio, pc.id as "caso_id"
         from data_general.pqr_unificada pu
         left join hla_adm.pqr_caso pc on pc.origen_id = pu.id
-        where not exists (select 1 from hla_adm.pqr_caso pc2 where pc2.origen_id = pu.id and pc2.estado_id != 1)
+        where not exists (select 1 from hla_adm.pqr_caso pc2 where pc2.origen_id = pu.id and pc2.estado_id not in (1, 2))
         and (pu.verbales = false and pu.oficina_virtual = false)
         and pu.tabla_origen in ('mercurio_afinia_pendientes')
         and pu.asunto in ('TMP', 'RECLAMO')
@@ -136,8 +136,6 @@ export class PqrProcessService {
 
           if (item.caso_id != null) {
             await manager.delete(PqrCasoEntity, { id: item.caso_id });
-
-            this.logger.log(`✅ [info] caso pqr id: ${item.caso_id} eliminado`);
           }
 
           const caso = await manager.save(PqrCasoEntity, {
@@ -148,8 +146,6 @@ export class PqrProcessService {
             origen_id: item.id,
             estado_id: estado
           });
-
-          this.logger.log("✅ [info] caso registrado");
 
           if (estado == PqrEstadoEnum.PENDIENTE_PROCESAR) {
             await manager.save(PqrHistorialEntity, {
@@ -169,11 +165,8 @@ export class PqrProcessService {
               estado_id: PqrEstadoEnum.CARTA_PROYECTADA
             });
 
-            this.logger.log("✅ [info] historico insertado");
-
             for (const descripcion of CHECKLIST_ITEMS) {
               await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
-              this.logger.log(`✅ [info] Checklist item -> ${descripcion} insertado`);
             }
 
             this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
@@ -185,14 +178,9 @@ export class PqrProcessService {
         this.logger.log(`✅ [info] rad open escritos: ${item.rad_open} -- pendiente procesar`);
 
         try {
-          this.logger.log(`✅ [info] generacion de archivo - ${item.rad_mercurio}`);
-
           const url = this.mercurio_url_builder("600001142310", item.rad_mercurio, 'R', 'D', '', '0');
           await lastValueFrom(this.http.get(url, { headers: { 'Cookie': cookie } }))
-        }
-        catch (err) {
-          this.logger.error(`❌ [Error] generación de archivo: ${err?.toString()}`);
-        }
+        } catch (_) {}
 
         await this.sleep(3);
 
@@ -203,8 +191,6 @@ export class PqrProcessService {
             headers: { 'Cookie': cookie },
             responseType: "arraybuffer"
           }));
-
-          this.logger.log(`✅ [info] archivo mercurio descargado`);
 
           const file_buffer = Buffer.from(res.data);
           const folder = "Central_De_Escritos/Afinia/01_raw_data/Afinia/escritas";
@@ -220,9 +206,6 @@ export class PqrProcessService {
           });
 
           await this.s3.send(command);
-
-          this.logger.log("✅ [info] bucket archivo cargado");
-
           await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
         }
         catch (err) {
@@ -255,11 +238,11 @@ export class PqrProcessService {
       left join data_general.registros_ov_s3 rov on rov.numero_reclamo_sgc = pu.rad_open
       where not exists (select 1 from hla_adm.pqr_caso pc where pc.origen_id = pu.id) 
       and pu.oficina_virtual = true
-      and pu.tabla_origen in ('mercurio_afinia_pendientes', 'RECLAMO PQRS VERBALES') 
+      and pu.tabla_origen in ('mercurio_afinia_pendientes') 
       and pu.asunto in ('TMP', 'RECLAMO')
       and pu.tipo_pqr in (
         'Inconformidad con el consumo o producción facturado', 
-        'Cobros por conexión, reconexión, reinstalación'
+      'Cobros por conexión, reconexión, reinstalación'
       )
       order by pu.fecha_radicacion desc limit 1;
     `);
@@ -353,7 +336,7 @@ export class PqrProcessService {
   }
 
   private async process_verbales(rad_open: string, caso_id: number) {
-    this.logger.log(`✅ [info] rad open: ${rad_open} - varbales Agente IA`);
+    this.logger.log(`✅ [info] Agente IA: ${rad_open} - varbales `);
 
     const base = this.config.get<string>("agente.endpoint");
 
@@ -374,7 +357,7 @@ export class PqrProcessService {
     obs.subscribe({
       next: async (res) => {
         const getDesicion = () => {
-          const key = "Decisión:";
+          const key = "Decision RDS (Tipología):";
           return res.data.checklist
             ?.find((item) => item.startsWith(key))
             ?.replace(key, "")
@@ -449,19 +432,19 @@ export class PqrProcessService {
         });
       },
       error: (error) => {
+        this.logger.error(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
+
         this.casos_verbales_bussy = false;
 
         this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
         });
-
-        this.logger.error(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
       }
     });
   }
 
   private async process_ov(rad_open: string, caso_id: number) {
-    this.logger.log(`✅ [info] rad open: ${rad_open} - oficina virtual Agente IA`);
+    this.logger.log(`✅ [info] Agente IA: ${rad_open} - oficina virtual `);
 
     const base = this.config.get<string>("agente.endpoint");
 
@@ -482,7 +465,7 @@ export class PqrProcessService {
     obs.subscribe({
       next: async (res) => {
         const getDesicion = () => {
-          const key = "Decisión:";
+          const key = "Decision RDS (Tipología):";
           return res.data.checklist
             ?.find((item) => item.startsWith(key))
             ?.replace(key, "")
@@ -557,19 +540,19 @@ export class PqrProcessService {
         });
       },
       error: (error) => {
+        this.logger.error(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
+
         this.casos_ov_bussy = false;
 
         this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
         });
-
-        this.logger.error(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
       }
     });
   }
 
   private async process_fisico(ruta_archivo: string, nombre_archivo: string, caso_id: number, rad_open: string) {
-    this.logger.log(`✅ [info] rad open: ${rad_open} - escritas Agente IA`);
+    this.logger.log(`✅ [info] Agente IA: ${rad_open} - escritas`);
 
     const base = this.config.get<string>("agente.endpoint");
     const bucket = this.config.get<any>("s3.bucket");
@@ -605,7 +588,7 @@ export class PqrProcessService {
     obs.subscribe({
       next: async (res) => {
         const getDesicion = () => {
-          const key = "Decisión:";
+          const key = "Decision RDS (Tipología):";
           return res.data.checklist
             ?.find((item) => item.startsWith(key))
             ?.replace(key, "")
@@ -680,13 +663,13 @@ export class PqrProcessService {
         this.logger.log(`✅ [info] rad open: ${rad_open} -- procesado - clasificado`);
       },
       error: async (error) => {
+        this.logger.error(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
+
         this.casos_escritos_bussy = false;
 
         await this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true });
         });
-
-        this.logger.error(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
       }
     });
   }
