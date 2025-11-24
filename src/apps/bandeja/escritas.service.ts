@@ -99,7 +99,9 @@ export class EscritosServices {
           if (isPPruebas) {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
-              estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS })
+              estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
+              marcado: true, 
+              fecha_marcado: current_time.toISOString() });
           }
 
           const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))

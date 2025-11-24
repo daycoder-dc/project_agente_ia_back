@@ -408,8 +408,9 @@ export class PqrProcessService {
           if (isPPruebas) {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
-              estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS
-            })
+              estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
+              marcado: true, 
+              fecha_marcado: current_time.toISOString() });
           }
 
           const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
@@ -515,8 +516,9 @@ export class PqrProcessService {
           if (isPPruebas) {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
-              estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS
-            })
+              estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
+              marcado: true, 
+              fecha_marcado: current_time.toISOString() });
           }
 
           const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
@@ -637,8 +639,9 @@ export class PqrProcessService {
           if (isPPruebas) {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
-              estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS
-            })
+              estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
+              marcado: true, 
+              fecha_marcado: current_time.toISOString() })
           }
 
           const passed_items = res.data.checklist.filter((item) => /\[PASSED\]$/.test(item))
@@ -721,6 +724,8 @@ export class PqrProcessService {
   }
 
   private async login_mercurio() {
+    if (process.env.SERVER_ENV == 'dev') return;
+    
     const base = this.config.get<any>("mercurio.base");
     const user = this.config.get<any>("mercurio.user");
     const pass = this.config.get<any>("mercurio.pass");
