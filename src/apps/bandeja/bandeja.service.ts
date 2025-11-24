@@ -1,20 +1,22 @@
-import { BadRequestException, HttpException, HttpStatus, 
-  Inject, Injectable, InternalServerErrorException, Logger, StreamableFile} from "@nestjs/common";
+import {
+  BadRequestException, HttpException, HttpStatus,
+  Inject, Injectable, InternalServerErrorException, Logger, StreamableFile
+} from "@nestjs/common";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { PqrRegistrosEscritasS3 } from "./entity/pqr_registros_escritas_s3";
 import { EventsGatewaySocket } from "@shared/events-gateway/events-gateway";
 import { PqrRegistrosVerbalesS3 } from "./entity/pqr_registros_verbales_s3";
 import { PqrRegistroOvS3Entity } from "./entity/pqr_registros_ov_s3";
-import { BandejaDto, BandejaPqrInfoDto } from "./dto/bandeja.dto";
+import { CHECKLIST_ITEMS } from "src/utils/pqr_checklist_items";
 import { PqrHistorialEntity } from "./entity/pqr-historial";
 import { PqrChecklistEntity } from "./entity/pqr-checklist";
 import { PqrUnificadaEntity } from "./entity/pqr_unificada";
+import { PqrEstadoEnum } from "src/utils/pqr_estados_enum";
 import { ISessionUsuario } from "@app/auth/auth.service";
 import { S3_CLIENT } from "@shared/aws-s3/aws-s3.module";
 import { ChatAnexosDto } from "./params/chat_anexos_dto";
 import { ExcelService } from "@service/excel-service";
 import { EscritosServices } from "./escritas.service";
-import { PqrEstadoEntity } from "./entity/pqr-estado";
 import { VerbalesService } from "./verbales.service";
 import { OVirtualService } from "./ovirtual.service";
 import { PqrChatEntity } from "./entity/pqr-chat";
@@ -64,20 +66,19 @@ export class BandejaService {
     })) || [];
   }
 
-  async findAll(session:ISessionUsuario): Promise<BandejaDto[]> {
-    this.logger.debug("(Waiting) Consultando bandeja de entrada ...");
-
+  async findAll(session: ISessionUsuario) {
     const proyecto = session.data.proyecto.nombre;
+
     const filtro_tabla: Record<string, string> = {
       "Afinia": "pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales')",
       "Aire": "pu.tabla_origen = 'mercurio_aire_pendientes'"
     };
 
-    const filtro_area = session.data.area == null ? 
-      filtro_tabla[proyecto]
-      : session.data.area == "verbales" ? 
-      filtro_tabla[proyecto].concat(" and pu.verbales = true") 
-      : filtro_tabla[proyecto].concat("and pu.verbales = false");
+    const filtro_area = session.data.area == null ?
+      filtro_tabla[proyecto] :
+      session.data.area == "verbales" ?
+        filtro_tabla[proyecto].concat(" and pu.verbales = true") :
+        filtro_tabla[proyecto].concat("and pu.verbales = false");
 
     const data = await this.dts.getRepository(PqrUnificadaEntity).createQueryBuilder("pu")
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
@@ -87,17 +88,14 @@ export class BandejaService {
       .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado', 'Cobros por conexión, reconexión, reinstalación')")
       .getMany();
 
-    this.logger.debug("(OK) Datos de la bandeja de entrada obtenidos");
-
     const toISODate = (date: Date | string | null) => {
-      if (date == null) {
-        return null;
-      }
+      if (date == null) return null;
 
       const _date = (date instanceof Date) ? date : new Date(date);
       const year = _date.getFullYear();
       const month = String(_date.getMonth() + 1).padStart(2, '0');
       const day = String(_date.getDate()).padStart(2, '0');
+
       return `${year}-${month}-${day}`;
     }
 
@@ -125,15 +123,8 @@ export class BandejaService {
     }));
   }
 
-  async fineOne(session: ISessionUsuario, id: number): Promise<BandejaPqrInfoDto> {
+  async findOne(session: ISessionUsuario, id: number) {
     try {
-      this.logger.debug("(Waiting) [Estados] query ...");
-
-      const pqrEstado = await this.get_pqr_estado();
-
-      this.logger.debug("(OK) [Estados] query");
-      this.logger.debug("(Waiting) [Pqr] query ...");
-
       const pqr_caso = await this.dts.getRepository(PqrCasoEntity)
         .createQueryBuilder("pqr")
         .leftJoinAndSelect("pqr.estado", "estado")
@@ -148,128 +139,24 @@ export class BandejaService {
         .andWhere("pqr.origen_id = :id", { id })
         .getOne();
 
-      if (pqr_caso == null) {
-
-        this.logger.debug("(Fail) [Pqr] query");
-        this.logger.debug("(Waiting) [Pqr origin] query ...");
-
-        const pqrOrigen = await this.dts.getRepository(PqrUnificadaEntity)
-          .createQueryBuilder("puni")
-          .leftJoinAndSelect("puni.registros_ov", "registros_ov", "registros_ov.tipo_contenido = 'pdf'")
-          .where("puni.id = :id", { id })
-          .getOne();
-
-        if (pqrOrigen == null) {
-          throw new BadRequestException("No se pudo cargar la información de la pqr.");
-        }
-
-        this.logger.debug("(OK) [Pqr origin]");
-        this.logger.debug("(Waiting) [Pqr] inserting ...");
-        
-        await this.dts.transaction(async (manager) => {
-          const current_time = new Date();
-          const is_ov = pqrOrigen.oficina_virtual == true;
-          const is_vb = pqrOrigen.verbales == true;
-
-          const caso = await manager.save(PqrCasoEntity, {
-            pqr_cargada: is_ov,
-            pqr_archivo_nombre: is_ov ? pqrOrigen.registros_ov?.nombre_archivo : null,
-            pqr_archivo_ruta: is_ov ? pqrOrigen.registros_ov?.clave_s3 : null,
-            pqr_archivo_tipo: is_ov ? 'application/pdf' : null,
-            origen_id: id,
-            estado_id: is_vb || is_ov ?
-              pqrEstado['Pendiente Procesar'] :
-              pqrEstado['Pendiente pdf. PQR']
-          });
-
-          this.logger.debug("(OK) [Pqr] inserted");
-          this.logger.debug("(Wating) [Historico] inserting ...");
-
-          {
-            switch (caso.estado_id) {
-              case pqrEstado["Pendiente pdf. PQR"]:
-                await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEstado['Pendiente Procesar'] });
-                break;
-              case pqrEstado["Pendiente Procesar"]:
-                await manager.save(PqrHistorialEntity, { 
-                  caso_id: caso.id, estado_id: pqrEstado['Pendiente Procesar'], 
-                  marcado: true,
-                  fecha_marcado: current_time.toISOString()
-                });
-              }
-
-              await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEstado['Procesado - Clasificado'] });
-              await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: pqrEstado['Carta Proyectada'] });
-
-            this.logger.debug("(OK) [Historico] inserted");
-          }
-
-          this.logger.debug("(Waiting) [Checklist] inserting ...");
-
-          {
-            const items = [
-              "Nombre del reclamante", "NIC", "Correo electrónico", 
-              "Dirección fisíca", "Ortografía", "Sintaxis", "Texo legal"
-            ];
-  
-            for (const descripcion of items) {
-              await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
-              this.logger.debug(`(OK) [Checklist]: item -> ${descripcion} inserted`);
-            }
-          }
-        });
-
-        return this.fineOne(session, id);
-      }
-
-      this.logger.debug("(OK) [Pqr] query");
+      if (pqr_caso == null) return this.create(session, id);
 
       /** Cargue de la carta proyectada */
-      if (pqr_caso.estado_id == pqrEstado["Procesado - Clasificado"]) {
-        
-        pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
-        const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
-        const current_time = new Date();
-
-        if (carta_ruta) {
-
-          this.logger.debug("(init) [Carta proyectada] ...");
-          this.logger.debug("(Waiting) [Pqr] updating ...");
-
-          await this.dts.transaction(async (manager) => {
-            await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
-              estado_id: pqrEstado["Carta Proyectada"],
-              carta_url: carta_ruta
-            });
-            
-            this.logger.debug("(OK) [Pqr] updated");
-            this.logger.debug("(Waiting) [Historico] updating ...");
-
-            await manager.update(PqrHistorialEntity, { 
-              caso_id: pqr_caso.id, 
-              estado_id: pqrEstado["Carta Proyectada"] 
-            }, { marcado: true, fecha_marcado: current_time.toISOString() });
-
-            this.logger.debug("(OK) [Historico] updated");
-          });
-
-          this.logger.debug("(Finish) [Carta proyectada]");
-
-          return this.fineOne(session, id);
-        }
+      if ((await this.carta_proyectada(pqr_caso))){
+        return this.findOne(session, id);
       }
 
       /** Validación para los casos de verbales y oficina virtual */
       if (pqr_caso.procesado_error == true || (pqr_caso.procesado == false && pqr_caso.procesando == false)) {
         if (pqr_caso.origen.verbales == true && pqr_caso.origen.rad_open) {
-          this.verbales.processing_verbales(session, pqr_caso.origen.rad_open, pqr_caso.id, pqrEstado);
+          this.verbales.processing_verbales(session, pqr_caso.origen.rad_open, pqr_caso.id);
         }
         else if (pqr_caso.origen.oficina_virtual == true && pqr_caso.pqr_cargada && pqr_caso.origen.rad_open) {
-          this.ovirtual.processsing_ov(session, pqr_caso.origen.rad_open, pqr_caso.id, pqrEstado);
+          this.ovirtual.processsing_ov(session, pqr_caso.origen.rad_open, pqr_caso.id);
         }
         else {
           if (pqr_caso.pqr_archivo_ruta && pqr_caso.pqr_archivo_nombre) {
-            this.escritos.process_fisico(session, pqr_caso.pqr_archivo_ruta, pqr_caso.pqr_archivo_nombre, pqr_caso.id, pqr_caso.origen.rad_open!, pqrEstado)
+            this.escritos.process_fisico(session, pqr_caso.pqr_archivo_ruta, pqr_caso.pqr_archivo_nombre, pqr_caso.id, pqr_caso.origen.rad_open!)
           }
         }
       }
@@ -326,39 +213,169 @@ export class BandejaService {
     }
   }
 
+  async create(session: ISessionUsuario, id: number) {
+    const pqrOrigen = await this.dts.getRepository(PqrUnificadaEntity)
+      .createQueryBuilder("puni")
+      .leftJoinAndSelect("puni.registros_ov", "registros_ov", "registros_ov.tipo_contenido = 'pdf'")
+      .where("puni.id = :id", { id })
+      .getOne();
+
+    if (pqrOrigen == null) {
+      throw new BadRequestException("No se pudo cargar la información de la pqr.");
+    }
+
+    await this.dts.transaction(async (manager) => {
+      const current_time = new Date();
+      const is_ov = pqrOrigen.oficina_virtual == true;
+      const is_vb = pqrOrigen.verbales == true;
+
+      const caso = await manager.save(PqrCasoEntity, {
+        pqr_cargada: is_ov,
+        pqr_archivo_nombre: is_ov ? pqrOrigen.registros_ov?.nombre_archivo : null,
+        pqr_archivo_ruta: is_ov ? pqrOrigen.registros_ov?.clave_s3 : null,
+        pqr_archivo_tipo: is_ov ? 'application/pdf' : null,
+        origen_id: id,
+        estado_id: is_vb || is_ov ?
+          PqrEstadoEnum.PENDIENTE_PROCESAR :
+          PqrEstadoEnum.PENDIENTE_PDF_PQR
+      });
+
+      {
+        switch (caso.estado_id) {
+          case PqrEstadoEnum.PENDIENTE_PDF_PQR:
+            await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR });
+            break;
+          case PqrEstadoEnum.PENDIENTE_PROCESAR:
+            await manager.save(PqrHistorialEntity, {
+              caso_id: caso.id,
+              estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR,
+              marcado: true,
+              fecha_marcado: current_time.toISOString()
+            });
+            break;
+        }
+
+        await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO });
+        await manager.save(PqrHistorialEntity, { caso_id: caso.id, estado_id: PqrEstadoEnum.CARTA_PROYECTADA });
+      }
+
+      for (const descripcion of CHECKLIST_ITEMS) {
+        await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
+      }
+    });
+
+    return this.findOne(session, id);
+  }
+
+  async update(pqrCaso: PqrCasoEntity, data: ChatAnexosDto) {
+    const date = new Date();
+    await this.dts.transaction(async (manager) => {
+      await manager.save(PqrChatEntity, {
+        rol: "model",
+        nombre: "Agente",
+        caso_id: pqrCaso.id,
+        fecha: date.toISOString(),
+        text: data.warnings?.join("\n") || "Eh procesado tu anexo."
+      });
+
+      const findByString = "Decisión:";
+
+      const clasificacion = [
+        `1. ${data.new_processing_data?.claim_category}\n`,
+        `2. ${data.new_processing_data?.claim_subcategory}\n`
+      ].join("");
+
+      const desicion = data?.new_processing_data?.checklist
+        ?.find((item) => item.startsWith(findByString))
+        ?.replace(findByString, "")
+        ?.replace(/\[[A-Z]+\]$/, "")
+        ?.trim();
+
+      await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
+        agente_pclaves: null,
+        agente_lectura: data.new_processing_data?.claim_summary || null,
+        agente_clasificacion: clasificacion,
+        agente_decision: desicion || null,
+        agente_session_id: data?.session_id || null,
+        cliente_nombre: data.new_processing_data?.customer_name || null,
+        cliente_nic: data.new_processing_data?.nic?.toString() || null,
+        cliente_direccion: data.new_processing_data?.address || null,
+        cliente_correo: data.new_processing_data?.contact_email || null,
+        procesado: true,
+        procesando: false,
+        procesado_error: false
+      });
+
+      const passed_items = data.new_processing_data.checklist.filter((item) => /\[PASSED\]$/.test(item))
+        .map((item) => item.split(":").at(0));
+
+      const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
+        .find({ where: { caso_id: pqrCaso.id } });
+
+      for (const item of historico_checklist) {
+        if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
+          await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+        }
+      }
+    });
+  }
+
+  async carta_proyectada(pqr_caso: PqrCasoEntity) {
+    if (pqr_caso.estado_id == PqrEstadoEnum.PROCESADO_CLASIFICADO) {
+      pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
+  
+      const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
+      const current_time = new Date();
+  
+      if (carta_ruta) {
+        await this.dts.transaction(async (manager) => {
+          await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
+            estado_id: PqrEstadoEnum.CARTA_PROYECTADA,
+            carta_url: carta_ruta
+          });
+  
+          await manager.update(PqrHistorialEntity, {
+            caso_id: pqr_caso.id,
+            estado_id: PqrEstadoEnum.CARTA_PROYECTADA
+          }, { marcado: true, fecha_marcado: current_time.toISOString() });
+        });
+  
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   async chat(session: ISessionUsuario, dto: string, attachment?: Express.Multer.File,) {
     try {
-      this.logger.debug("(Waiting) [Pqr] - query ...");
-
       const chat: ChatDto = JSON.parse(dto);
+
       const pqrCaso = await this.dts.getRepository(PqrCasoEntity).findOne({
         relations: { origen: true },
         where: { id: chat.id, eliminado: false }
       });
-      
+
       if (pqrCaso == null) {
         throw new BadRequestException("No se encontró caso relacionado.");
       }
 
-      this.logger.debug("(OK) [Pqr] - query");
-      
       if (attachment) {
-        this.logger.debug("(Init) [Attachment] - file");
-        this.logger.debug("(Waiting) [S3] - loading file ...");
-        
         const base = this.config.get<string>("agente.endpoint");
         const bucket = this.config.get<any>("s3.bucket");
         const formData = new FormData();
         const proyecto = session.data.proyecto.nombre;
 
-        const caso_folder = pqrCaso.origen.verbales == true ? 'verbales' 
-          : pqrCaso.origen.oficina_virtual == true ? 'oficina_virtual' 
-          : 'escritas';
+        const caso_folder = pqrCaso.origen.verbales == true ?
+          'verbales' :
+          pqrCaso.origen.oficina_virtual == true ?
+            'oficina_virtual' :
+            'escritas';
 
         const rad_folder = pqrCaso.origen.rad_open || "unknow";
 
         const carpeta_pqr: Record<string, string> = {
-          'Aire': path.join("Central_De_Escritos/Air-e/01_raw_data", caso_folder , rad_folder),
+          'Aire': path.join("Central_De_Escritos/Air-e/01_raw_data", caso_folder, rad_folder),
           'Afinia': path.join("Central_De_Escritos/Afinia/01_raw_data", caso_folder, rad_folder)
         };
 
@@ -376,9 +393,6 @@ export class BandejaService {
 
         await this.s3.send(command);
 
-        this.logger.debug("(OK) [S3] - file loaded");
-        this.logger.debug("(Waiting) [chat] - inserting ...");
-
         await this.dts.transaction(async (manager) => {
           await manager.save(PqrChatEntity, {
             rol: "user",
@@ -390,11 +404,7 @@ export class BandejaService {
             archivo_type: attachment.mimetype,
             fecha: chat.timestamp
           });
-
-          this.logger.debug("(OK) [Chat] - inserted");
         });
-
-        this.logger.debug("(Waiting) [Modela IA] - request ...");
 
         formData.append("session_id", pqrCaso.agente_session_id);
         formData.append("file", attachment.buffer, this.normalize_text(attachment.originalname));
@@ -409,134 +419,60 @@ export class BandejaService {
 
         obs.subscribe({
           next: async (res) => {
-            this.logger.debug("(OK) [Modelo IA] - responsed");
+            await this.update(pqrCaso, res.data);
 
-            await this.dts.transaction(async (manager) => {
-              this.logger.debug("(Waiting) [Chat] - inserting ...");
-
-              {
-                const date = new Date();
-                const dataModel = {
-                  rol: "model",
-                  nombre: "Agente",
-                  caso_id: pqrCaso.id,
-                  fecha: date.toISOString(),
-                  text: res.data.warnings?.join("\n") || "Eh procesado tu anexo."
-                }
-
-                await manager.save(PqrChatEntity, dataModel);
-
-                this.logger.debug("(OK) [Chat] - inserted");
-              }
-
-              this.logger.debug("(Waiting) [PqrCaso] - updating ...");
-
-              {
-                const clasificacion = [
-                  `1. ${res.data.new_processing_data?.claim_category}\n`,
-                  `2. ${res.data.new_processing_data?.claim_subcategory}\n`
-                ].join("");
-
-                const findByString = "Decision RDS (Tipología):"
-                const desicion = res.data?.new_processing_data?.checklist
-                  ?.find((item) => item.startsWith(findByString))
-                  ?.replace(findByString, "")
-                  ?.replace(/\[[A-Z]+\]$/, "")
-                  ?.trim();
-
-                await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
-                  agente_pclaves: null,
-                  agente_lectura: res.data.new_processing_data?.claim_summary || null,
-                  agente_clasificacion: clasificacion,
-                  agente_decision:  desicion || null,
-                  agente_session_id: res.data?.session_id || null,
-                  cliente_nombre: res.data.new_processing_data?.customer_name || null,
-                  cliente_nic: res.data.new_processing_data?.nic?.toString() || null,
-                  cliente_direccion: res.data.new_processing_data?.address || null,
-                  cliente_correo: res.data.new_processing_data?.contact_email || null,
-                  procesado: true,
-                  procesando: false,
-                  procesado_error: false
-                });
-
-                this.logger.debug("(OK) [PqrCaso] - updated");
-              }
-
-              this.logger.debug("(Waiting) [Checklist] - updating ...");
-
-              {
-                const passed_items = res.data.new_processing_data.checklist.filter((item) => /\[PASSED\]$/.test(item))
-                  .map((item) => item.split(":").at(0));
-    
-                const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
-                  .find({ where: { caso_id: pqrCaso.id } });
-                
-                for (const item of historico_checklist) {
-                  if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
-                    await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
-                    this.logger.debug(`(OK) checklist - item: ${item.descripcion} -> actualizado`);
-                  }
-                }
-              }
-            });
-      
             this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.data.id, rad_open: pqrCaso.origen.rad_open });
-            this.logger.debug("(Finish) [Attachment] - file");
           },
           error: (err) => {
-            this.logger.error("[Modelo IA] - request %s", err?.toString());
-
-            this.gateway.server.emit("MODEL_CHAT_ERROR", { 
+            this.gateway.server.emit("MODEL_CHAT_ERROR", {
               id: session.data.id,
               rad_open: pqrCaso.origen.rad_open,
-              message: err.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
+              message: err.response?.data["detail"] || "Ocurrio un error en la comunicación con el modelo IA"
             });
           }
         });
 
-        {
-          this.logger.debug("(trigger) registro de anexos ...")
-          this.dts.transaction(async (manager) => {
-            switch (caso_folder) {
-              case "escritas":
-                await manager.save(PqrRegistrosEscritasS3, {
-                  nombre_archivo: file_name,
-                  tipo_archivo: attachment.mimetype,
-                  tamano_archivo: attachment.size,
-                  clave_s3: file_path,
-                  empresa: session.data.proyecto.nombre,
-                  tipo_contenido: "adjunto",
-                  origen_carga: "user",
-                  numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
-                });
-                break;
-              case "verbales":
-                await manager.save(PqrRegistrosVerbalesS3, {
-                  nombre_archivo: file_name,
-                  tipo_archivo: attachment.mimetype,
-                  tamano_archivo: attachment.size,
-                  clave_s3: file_path,
-                  empresa: session.data.proyecto.nombre,
-                  tipo_contenido: "adjunto",
-                  origen_carga: "user",
-                  numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
-                });
-                break;
-              case "oficina_virtual":
-                await manager.save(PqrRegistroOvS3Entity, {
-                  nombre_archivo: file_name,
-                  tipo_archivo: attachment.mimetype,
-                  tamano_archivo: attachment.size,
-                  clave_s3: file_path,
-                  empresa: session.data.proyecto.nombre,
-                  tipo_contenido: "adjunto",
-                  origen_carga: "user",
-                  numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
-                });
-                break;
-            }
-          });
-        }
+        // Triger
+        this.dts.transaction(async (manager) => {
+          switch (caso_folder) {
+            case "escritas":
+              await manager.save(PqrRegistrosEscritasS3, {
+                nombre_archivo: file_name,
+                tipo_archivo: attachment.mimetype,
+                tamano_archivo: attachment.size,
+                clave_s3: file_path,
+                empresa: session.data.proyecto.nombre,
+                tipo_contenido: "adjunto",
+                origen_carga: "user",
+                numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
+              });
+              break;
+            case "verbales":
+              await manager.save(PqrRegistrosVerbalesS3, {
+                nombre_archivo: file_name,
+                tipo_archivo: attachment.mimetype,
+                tamano_archivo: attachment.size,
+                clave_s3: file_path,
+                empresa: session.data.proyecto.nombre,
+                tipo_contenido: "adjunto",
+                origen_carga: "user",
+                numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
+              });
+              break;
+            case "oficina_virtual":
+              await manager.save(PqrRegistroOvS3Entity, {
+                nombre_archivo: file_name,
+                tipo_archivo: attachment.mimetype,
+                tamano_archivo: attachment.size,
+                clave_s3: file_path,
+                empresa: session.data.proyecto.nombre,
+                tipo_contenido: "adjunto",
+                origen_carga: "user",
+                numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
+              });
+              break;
+          }
+        });
       }
       else {
         if (pqrCaso.origen.verbales == true) {
@@ -618,9 +554,6 @@ export class BandejaService {
 
   async pqr_upload(session: ISessionUsuario, dto: string, file: Express.Multer.File) {
     try {
-      this.logger.debug("(Init) [Pqr upload]");
-      this.logger.debug("(Waiting) [Pqr] query ...");
-
       const data = JSON.parse(dto);
       const proyecto = session.data.proyecto.nombre;
       const bucket = this.config.get<any>("s3.bucket");
@@ -634,29 +567,22 @@ export class BandejaService {
         throw new InternalServerErrorException("No se encontró relación pqr");
       }
 
-      this.logger.debug("(OK) [Pqr] query");
-      this.logger.debug("(Waiting) [Estados] query ...");
-
-      const estado = await this.get_pqr_estado();
-
-      this.logger.debug("(OK) [Estados] query");
-
-      const caso_folder = pqrCaso.origen.verbales == true ? 'verbales' 
-        : pqrCaso.origen.oficina_virtual == true ? 'oficina_virtual' 
-        : 'escritas';
+      const caso_folder = pqrCaso.origen.verbales == true ? 
+        'verbales' : 
+        pqrCaso.origen.oficina_virtual == true ? 
+        'oficina_virtual' : 
+        'escritas';
 
       const rad_folder = pqrCaso.origen.rad_open || "unknow";
 
       const carpeta_pqr: Record<string, string> = {
-        'Aire': path.join("Central_De_Escritos/Air-e/01_raw_data", caso_folder , rad_folder),
+        'Aire': path.join("Central_De_Escritos/Air-e/01_raw_data", caso_folder, rad_folder),
         'Afinia': path.join("Central_De_Escritos/Afinia/01_raw_data", caso_folder, rad_folder)
       };
 
       const file_ext = file.originalname.match(/\.[a-z]{3,}$/)?.at(0);
       const file_name = `${pqrCaso.origen.rad_open}_${this.timeStamp()}${file_ext}`;
       const file_path = `${carpeta_pqr[proyecto]}/${file_name}`;
-
-      this.logger.debug("(Waiting) [Bucket] file uploading ...");
 
       const command = new PutObjectCommand({
         Bucket: bucket,
@@ -668,9 +594,6 @@ export class BandejaService {
 
       await this.s3.send(command);
 
-      this.logger.debug("(OK) [Bucket] file uploaded");
-      this.logger.debug("(Waiting) [Pqr] inserting ...");
-
       await this.dts.transaction(async (manager) => {
         const current_time = new Date();
 
@@ -680,39 +603,32 @@ export class BandejaService {
           pqr_archivo_ruta: file_path,
           pqr_archivo_tipo: file.mimetype,
           procesando: true,
-          estado_id: estado['Pendiente Procesar']
+          estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR
         });
 
-        this.logger.debug("(OK) [Pqr] inserted");
-        this.logger.debug("(Waiting) [Historico] updating ...");
-
-        await manager.update(PqrHistorialEntity, { 
-          caso_id: data.id, 
-          estado_id: estado["Pendiente Procesar"] 
+        await manager.update(PqrHistorialEntity, {
+          caso_id: data.id,
+          estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR
         }, { marcado: true, fecha_marcado: current_time.toISOString() });
-
-        this.logger.debug("(OK) [Historico] updated");
       });
 
-      this.logger.debug("(Finish) [Pqr upload]");
       this.gateway.server.emit("MODEL_PQR_COMPLETED", { id: session.data.id, rad_open: pqrCaso.origen.rad_open });
-      this.escritos.process_fisico(session, file_path, file.originalname, pqrCaso.id, pqrCaso.origen.rad_open!, estado);
 
-      {
-        this.logger.debug("(trigger) registro de anexos ...")
-        this.dts.transaction(async (manager) => {
-          await manager.save(PqrRegistrosEscritasS3, {
-            nombre_archivo: file_name,
-            tipo_archivo: file.mimetype,
-            tamano_archivo: file.size,
-            clave_s3: file_path,
-            empresa: session.data.proyecto.nombre,
-            tipo_contenido: "adjunto",
-            origen_carga: "user",
-            numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
-          });
+      this.escritos.process_fisico(session, file_path, file.originalname, pqrCaso.id, pqrCaso.origen.rad_open!);
+
+      // Trigger
+      this.dts.transaction(async (manager) => {
+        await manager.save(PqrRegistrosEscritasS3, {
+          nombre_archivo: file_name,
+          tipo_archivo: file.mimetype,
+          tamano_archivo: file.size,
+          clave_s3: file_path,
+          empresa: session.data.proyecto.nombre,
+          tipo_contenido: "adjunto",
+          origen_carga: "user",
+          numero_reclamo_sgc: pqrCaso.origen.rad_open || ""
         });
-      }
+      });
     }
     catch (error) {
       if (error instanceof HttpException) {
@@ -758,9 +674,6 @@ export class BandejaService {
     try {
       const access = Buffer.from(decodeURIComponent(file_path), "base64").toString("utf8");
 
-      this.logger.debug("(OK) access - getter: %s", access);
-      this.logger.debug("(Waiting) s3 - download file ...");
-
       const command = new GetObjectCommand({
         Bucket: this.config.get<string>("s3.bucket")!,
         Key: access
@@ -772,9 +685,6 @@ export class BandejaService {
         throw new InternalServerErrorException("No se encontró el archivo");
       }
 
-      this.logger.debug("(OK) s3 - download file");
-      this.logger.debug("(Waiting) file - converting ...");
-
       const buffer = await Body.transformToByteArray();
       const uuid = randomUUID();
 
@@ -782,13 +692,11 @@ export class BandejaService {
       form.append("file", Buffer.from(buffer), { filename: `${uuid}.pdf`, contentType: "application/pdf" });
 
       const pdf_convert_service = await lastValueFrom(
-        this.http.post("http://localhost:3201/convert", form, { 
+        this.http.post("http://localhost:3201/convert", form, {
           headers: form.getHeaders(),
           responseType: "arraybuffer"
         })
       );
-
-      this.logger.debug("(OK) file - converting");
 
       return new StreamableFile(Buffer.from(pdf_convert_service.data), {
         type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -802,8 +710,6 @@ export class BandejaService {
 
   async download_zip(casos_ids: number[]) {
     try {
-      this.logger.debug("[download_zip] - get casos");
-
       const casos = await this.dts.getRepository(PqrUnificadaEntity)
         .createQueryBuilder("pu")
         .innerJoinAndSelect("pu.registro_carta", "carta")
@@ -811,14 +717,14 @@ export class BandejaService {
         .getMany();
 
       const stream_zip = new PassThrough()
-      const archiver_zip = archiver("zip", { zlib: { level: 2 }});
+      const archiver_zip = archiver("zip", { zlib: { level: 2 } });
       archiver_zip.pipe(stream_zip);
 
       for (const caso of casos) {
-        this.logger.debug(`[download_zip] - caso: ${caso.rad_open} -- descarga`);
-
         caso?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
+
         const ruta = caso.registro_carta?.at(-1)?.clave_s3 || null;
+
         if (ruta) {
           const command = new GetObjectCommand({
             Bucket: this.config.get<string>("s3.bucket"),
@@ -826,13 +732,11 @@ export class BandejaService {
           });
 
           const { Body } = await this.s3.send(command);
-          
+
           if (Body) {
             const buffer = await Body.transformToByteArray();
             const form = new FormData();
             const uuid = randomUUID();
-
-            this.logger.debug(`[download_zip] - caso: ${caso.rad_open} -- conversión`);
 
             form.append("file", Buffer.from(buffer), { filename: `${uuid}.pdf`, contentType: "application/pdf" });
 
@@ -873,22 +777,12 @@ export class BandejaService {
     return `${year}${month}${day}_${hours}${minutes}${seconds}`;
   }
 
-  private normalize_text(text:string) {
+  private normalize_text(text: string) {
     return text
       .normalize("NFD")                 // separa letras y acentos
       .replace(/[\u0300-\u036f]/g, "")  // elimina los acentos
       .replace(/[^\w.\-]/g, "_")        // reemplaza lo que no sea letra, número, punto o guion
       .replace(/_+/g, "_")              // limpia repeticiones
       .trim()
-  }
-
-  private async get_pqr_estado() {
-    const pqrEstadosEntity = this.dts.getRepository(PqrEstadoEntity);
-    const pqrEstado = await pqrEstadosEntity.findBy({ eliminado: false });
-
-    return pqrEstado.reduce<Record<string, number>>((acum, item) => {
-      acum[item.descripcion] = item.id
-      return acum;
-    }, {});
   }
 }

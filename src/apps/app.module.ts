@@ -33,7 +33,7 @@ import { Module } from '@nestjs/common';
     AuthModule,
     ProyectosModule,
     BandejaModule,
-    PqrProcessModule
+    PqrProcessModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
