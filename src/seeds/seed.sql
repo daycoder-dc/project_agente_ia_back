@@ -65,4 +65,5 @@ insert into hla_adm.pqr_estado ("id", "descripcion", "color") values
 (5, 'Casos especiales', 'info'),
 (6, 'Escalado - Ipo', 'info'),
 (7, 'Pendiente informacion', 'info'),
-(8, 'Carta Proyectada', 'success');
+(8, 'Carta Proyectada', 'success'),
+(9, 'Procesado - Error', 'error');
