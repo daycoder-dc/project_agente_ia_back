@@ -39,7 +39,7 @@ export class PqrProcessService {
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == '' })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
   async casos_verbales_afinia() {
     if (this.casos_verbales_bussy == true) return;
 
@@ -105,7 +105,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
    */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == '' })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
   async casos_escritos_afinia() {
     if (this.casos_escritos_bussy == true) return;
 
@@ -229,7 +229,7 @@ export class PqrProcessService {
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == '' })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
   async casos_oficina_virtual_afinia() {
     if (this.casos_ov_bussy == true) return;
 
@@ -318,7 +318,7 @@ export class PqrProcessService {
    * Ejecuta cada hora, y realiza la validación y actualización de estado
    * para casos con carta proyectada
    */
-  @Cron("0 */5 * * * *", { disabled: process.env.SERVER_ENV == '' })
+  @Cron("0 */5 * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
   async casos_carta_proyectada() {
     const query = await this.dts.query<any[]>(`
       select pc.id, pu.rad_open from hla_adm.pqr_caso pc 
@@ -716,7 +716,7 @@ export class PqrProcessService {
   }
 
   private async login_mercurio() {
-    if (process.env.SERVER_ENV == '') return;
+    if (process.env.SERVER_ENV == 'dev') return;
     
     const base = this.config.get<any>("mercurio.base");
     const user = this.config.get<any>("mercurio.user");
