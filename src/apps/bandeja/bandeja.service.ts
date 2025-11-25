@@ -80,12 +80,13 @@ export class BandejaService {
         filtro_tabla[proyecto].concat(" and pu.verbales = true") :
         filtro_tabla[proyecto].concat(" and pu.verbales = false");
 
-    const data = await this.dts.getRepository(PqrUnificadaEntity).createQueryBuilder("pu")
+    const data = await this.dts.getRepository(PqrUnificadaEntity)
+      .createQueryBuilder("pu")
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
       .leftJoinAndSelect("caso.estado", "estado")
       .where(filtro_area)
       .andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
-      .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado', 'Cobros por conexión, reconexión, reinstalación')")
+      .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado')")
       .getMany();
 
     const toISODate = (date: Date | string | null) => {
@@ -382,7 +383,7 @@ export class BandejaService {
         };
 
         const file_ext = attachment.originalname.match(/\.[a-z]{3,}$/)?.at(0);
-        const file_name = `${pqrCaso.origen.rad_open}_abjunto_${chat.tipo_anexo}_${this.timeStamp()}${file_ext}`;
+        const file_name = `${pqrCaso.origen.rad_open}_adjunto_${chat.tipo_anexo}_${this.timeStamp()}${file_ext}`;
         const file_path = `${carpeta_pqr[proyecto]}/${file_name}`;
 
         const command = new PutObjectCommand({
