@@ -5,6 +5,7 @@ import { ProyectosModule } from './proyectos/proyectos.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { JwtAuthGaurd } from 'src/guards/jwt-auth.guard';
 import { BandejaModule } from './bandeja/bandeja.module';
+import { MetricsModule } from './metrics/metrics_module';
 import { MenMenusModule } from './menus/menus.modules';
 import { ThrottlerConfig } from '@config/throttler';
 import { ThrottlerGuard } from '@nestjs/throttler';
@@ -34,6 +35,7 @@ import { Module } from '@nestjs/common';
     ProyectosModule,
     BandejaModule,
     PqrProcessModule,
+    MetricsModule
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
