@@ -6,12 +6,12 @@ import { Module } from "@nestjs/common";
   imports: [
     LoggerModule.forRoot({
       pinoHttp: {
+        autoLogging: process.env.SERVER_ENV == "dev",
         name: "HLA",
-        level: process.env.SERVER_ENV != "pro" ? "debug" : "silent",
         transport: {
           target: "pino-pretty",
           options: {
-            colorie: true,
+            colorize: process.env.SERVER_ENV == "dev",
             translateTime: "yyyy-mm-dd HH:MM:ss.l",
             singleLine: true
           }
@@ -32,3 +32,4 @@ import { Module } from "@nestjs/common";
   ]
 })
 export class PinoConfig {}
+ 

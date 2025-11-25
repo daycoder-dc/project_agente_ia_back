@@ -45,7 +45,7 @@ export class VerbalesService {
     obs.subscribe({
       next: async (res) => {
         const getDesicion = () => {
-          const key = "Decisión:";
+          const key = "Decision RDS (Tipología):";
           return res.data.checklist
           ?.find((item) => item.startsWith(key))
           ?.replace(key, "")

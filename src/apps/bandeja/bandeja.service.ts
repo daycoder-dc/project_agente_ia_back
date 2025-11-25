@@ -78,7 +78,7 @@ export class BandejaService {
       filtro_tabla[proyecto] :
       session.data.area == "verbales" ?
         filtro_tabla[proyecto].concat(" and pu.verbales = true") :
-        filtro_tabla[proyecto].concat("and pu.verbales = false");
+        filtro_tabla[proyecto].concat(" and pu.verbales = false");
 
     const data = await this.dts.getRepository(PqrUnificadaEntity).createQueryBuilder("pu")
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
@@ -268,34 +268,48 @@ export class BandejaService {
   }
 
   async update(pqrCaso: PqrCasoEntity, data: ChatAnexosDto) {
-    const date = new Date();
+    const getDesicion = () => {
+      const key = "Decision RDS (Tipología):";
+      return data.new_processing_data.checklist
+      ?.find((item) => item.startsWith(key))
+      ?.replace(key, "")
+      ?.replace(/\[[A-Z]+\]$/, "")
+      ?.trim() || null;
+    }
+
+    const clasificacion = [
+      `1. ${data.new_processing_data?.claim_category}\n`,
+      `2. ${data.new_processing_data?.claim_subcategory}\n`
+    ].join("");
+    
+    const current_time = new Date();
+    const desicion = getDesicion();
+
     await this.dts.transaction(async (manager) => {
       await manager.save(PqrChatEntity, {
         rol: "model",
         nombre: "Agente",
         caso_id: pqrCaso.id,
-        fecha: date.toISOString(),
+        fecha: current_time.toISOString(),
         text: data.warnings?.join("\n") || "Eh procesado tu anexo."
       });
 
-      const findByString = "Decisión:";
+      const passed_items = data.new_processing_data.checklist.filter((item) => /\[PASSED\]$/.test(item))
+        .map((item) => item.split(":").at(0)?.toLowerCase()?.trim());
 
-      const clasificacion = [
-        `1. ${data.new_processing_data?.claim_category}\n`,
-        `2. ${data.new_processing_data?.claim_subcategory}\n`
-      ].join("");
+      const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
+        .find({ where: { caso_id: pqrCaso.id } });
 
-      const desicion = data?.new_processing_data?.checklist
-        ?.find((item) => item.startsWith(findByString))
-        ?.replace(findByString, "")
-        ?.replace(/\[[A-Z]+\]$/, "")
-        ?.trim();
+      for (const item of historico_checklist) {
+        if (passed_items.some(it => it && (new RegExp(`[${it}]+`, 'i')).test(item.descripcion))) {
+          await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
+        }
+      }
 
       await manager.update(PqrCasoEntity, { id: pqrCaso.id }, {
-        agente_pclaves: null,
         agente_lectura: data.new_processing_data?.claim_summary || null,
         agente_clasificacion: clasificacion,
-        agente_decision: desicion || null,
+        agente_decision: desicion,
         agente_session_id: data?.session_id || null,
         cliente_nombre: data.new_processing_data?.customer_name || null,
         cliente_nic: data.new_processing_data?.nic?.toString() || null,
@@ -305,18 +319,6 @@ export class BandejaService {
         procesando: false,
         procesado_error: false
       });
-
-      const passed_items = data.new_processing_data.checklist.filter((item) => /\[PASSED\]$/.test(item))
-        .map((item) => item.split(":").at(0));
-
-      const historico_checklist = await this.dts.getRepository(PqrChecklistEntity)
-        .find({ where: { caso_id: pqrCaso.id } });
-
-      for (const item of historico_checklist) {
-        if (passed_items.some(it => it && (new RegExp(it)).test(item.descripcion))) {
-          await manager.update(PqrChecklistEntity, { id: item.id }, { marcado: true, });
-        }
-      }
     });
   }
 

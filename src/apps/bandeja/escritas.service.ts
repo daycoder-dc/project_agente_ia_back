@@ -65,7 +65,7 @@ export class EscritosServices {
     obs.subscribe({
       next: async (res) => {
         const getDesicion = () => {
-          const key = "Decisión:";
+          const key = "Decision RDS (Tipología):";
           return res.data.checklist
           ?.find((item) => item.startsWith(key))
           ?.replace(key, "")
@@ -120,7 +120,7 @@ export class EscritosServices {
             agente_pclaves: res.data.processing_data?.keywords.join(",") || null,
             agente_lectura: res.data.processing_data?.raw_text || null,
             agente_clasificacion: clasificacion,
-            agente_decision: desicion || null,
+            agente_decision: desicion,
             agente_session_id: res.data?.session_id || null,
             cliente_nombre: res.data.processing_data?.customer_name || null,
             cliente_nic: res.data.processing_data?.nic?.toString() || null,
