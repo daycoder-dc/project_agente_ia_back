@@ -97,10 +97,6 @@ async function bootstrap() {
   swaggerConfig.setTitle("HLA");
   swaggerConfig.setDescription("Documentación");
   swaggerConfig.setVersion("1.0");
-  
-  if (env != "dev") {
-    swaggerConfig.addServer("/api");
-  }
 
   const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig.build());
 

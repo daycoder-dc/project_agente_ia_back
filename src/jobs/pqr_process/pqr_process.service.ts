@@ -105,7 +105,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
    */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
+  @Cron("*/3 * * * * *", { disabled: process.env.SERVER_ENV == '' })
   async casos_escritos_afinia() {
     if (this.casos_escritos_bussy == true) return;
 
@@ -167,7 +167,8 @@ export class PqrProcessService {
               await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
             }
 
-            this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
+            this.metrics.log_escritos(`✅ [info] rad open: ${item.rad_open} -- pqr registrada`);
+            // this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
           }
         });
       }
@@ -179,21 +180,27 @@ export class PqrProcessService {
 
         try {
           const url = this.mercurio_url_builder("600001142310", item.rad_mercurio, 'R', 'D', '', '0');
-          await lastValueFrom(this.http.get(url, { headers: { 'Cookie': cookie } }))
-        } catch (_) {}
+          console.log(url);
+          await lastValueFrom(this.http.get(url, { headers: { 'Cookie': cookie } }));
+          this.metrics.log_escritos(`✅ [info] rad open: ${item.rad_open} -- mercurio pqr generado`);
+        } catch (err) {
+          this.metrics.log_escritos(`❌ [error] rad open: ${item.rad_open} -- mercurio pqr error: ${err?.toString()}`);
+        }
 
         await this.sleep(3);
 
         try {
-          const path_file = `${base}/imagenesapp/recibidos/${item.rad_mercurio}.pdf`
+          const path_file = `${base}/imagenesapp/recibidos/${item.rad_mercurio}.pdf`;
 
           const res = await lastValueFrom(this.http.get(path_file, {
             headers: { 'Cookie': cookie },
             responseType: "arraybuffer"
           }));
 
+          this.metrics.log_escritos(`✅ [info] rad open: ${item.rad_open} -- mercurio pqr descargado`);
+
           const file_buffer = Buffer.from(res.data);
-          const folder = "Central_De_Escritos/Afinia/01_raw_data/Afinia/escritas";
+          const folder = "Central_De_Escritos/Afinia/01_raw_data/escritas";
           const file_name = `${item.rad_open}_${this.timeStamp()}.pdf`;
           const file_path = path.join(folder, file_name);
 
@@ -206,11 +213,13 @@ export class PqrProcessService {
           });
 
           await this.s3.send(command);
+          this.metrics.log_escritos(`✅ [info] rad open: ${item.rad_open} -- pqr cargado al bucket`);
+
           await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
         }
         catch (err) {
           this.metrics.count_casos_escritos_error();
-          this.metrics.log_escritos(`❌ [Error] rad open: ${item.rad_open} -- ${err?.toString()}`);
+          this.metrics.log_escritos(`❌ [error] rad open: ${item.rad_open} -- ${err?.toString()}`);
 
           await registrar_caso(item, "", PqrEstadoEnum.PROCESADO_ERROR);
 
@@ -716,7 +725,7 @@ export class PqrProcessService {
   }
 
   private async login_mercurio() {
-    if (process.env.SERVER_ENV == 'dev') return;
+    if (process.env.SERVER_ENV == '') return;
     
     const base = this.config.get<any>("mercurio.base");
     const user = this.config.get<any>("mercurio.user");
@@ -769,8 +778,6 @@ export class PqrProcessService {
     }
     else if (fuente == 'F') {
       if (fech_firma == '0') {
-        // `?=14&=${cod_indice}&=${id_doc}&=${tip_doc}&now=${now.toString()}`
-
         const url = new URL("mercurio/IndiceServlet", base);
         url.searchParams.append("operacion", "14");
         url.searchParams.append("codIndice", cod_indice);
@@ -788,9 +795,9 @@ export class PqrProcessService {
     url.searchParams.append("idDocEmpresa", id_doc_empresa);
     url.searchParams.append("now", now.toString());
     url.searchParams.append("fuente", fuente);
-    url.searchParams.append("imagenConsulta", 'S')
+    url.searchParams.append("imagenConsulta", 'S');
 
-    return url.toString()
+    return url.toString();
   }
 
   private setCookie(setCookieHeader: string[] | undefined) {
