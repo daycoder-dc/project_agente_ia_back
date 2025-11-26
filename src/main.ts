@@ -24,7 +24,6 @@ async function bootstrap() {
   });
 
   const configService = app.get(ConfigService);
-  const host = configService.get<any>("server.host");
   const port = configService.get<any>("server.port");
   const env = configService.get<string>("server.env");
   const cors_origin = configService.get<string>("cors.origin");
@@ -104,7 +103,7 @@ async function bootstrap() {
     customSiteTitle: "HLA Api rest"
   });
 
-  await app.listen(port, host);
+  await app.listen(port);
 }
 
 bootstrap();

@@ -3,7 +3,6 @@ export default () => ({
     endpoint: process.env.AGENTE_ENDPOIN
   },
   server: {
-    host: process.env.SERVER_HOST,
     port: parseInt(process.env.SERVER_PORT!, 10),
     env: process.env.SERVER_ENV,
     domain: process.env.SERVER_DOMAIN
