@@ -50,17 +50,21 @@ export class MetricsService {
     duration_ms: 0,
     status: null
   };
-  
+
+  // --- MÉTRICAS: CARTAS PROYECTADAS
+  private _cartas = 0;
+  private _cartas_logs: string[] = [];
+
   // --- FUNCIÓN UTILITARIA (Manejo de Logs) ---
   private _pushLog(logsArray: string[], msg: string): void {
     const timestampedMsg = `[${new Date().toISOString()}] ${msg}`;
-    if (logsArray.length >= 100) {
+    if (logsArray.length >= 999) {
       logsArray.shift(); // Elimina el log más antiguo
     }
+    
     logsArray.push(timestampedMsg);
     this.logger.log(msg);
   }
-
 
   // ====================================================================
   // 1. LÓGICA DE CASOS ESCRITOS (Basado en tu código original)
@@ -76,38 +80,38 @@ export class MetricsService {
     };
   }
 
-  async count_casos_escritos() {
+  count_casos_escritos() {
     this._casos_escritos++;
   }
 
-  async count_casos_escritos_procesados() {
+  count_casos_escritos_procesados() {
     this._casos_escritos_procesados++;
   }
 
-  async count_casos_escritos_error() {
+  count_casos_escritos_error() {
     this._casos_escritos_error++;
   }
 
-  async set_caso_escrito(item: Partial<CasoMetric>) {
+  set_caso_escrito(item: Partial<CasoMetric>) {
     this._ultimo_caso_escrito.rad_open = item.rad_open ?? "";
     this._ultimo_caso_escrito.last_run = item.last_run ?? null;
     this._ultimo_caso_escrito.duration_ms = 0;
     this._ultimo_caso_escrito.status = null;
   }
 
-  async update_caso_escrito(status: 'SUCCESS' | 'FAILURE') {
+  update_caso_escrito(status: 'SUCCESS' | 'FAILURE') {
     const start = this._ultimo_caso_escrito.last_run instanceof Date ? this._ultimo_caso_escrito.last_run.getTime() : 0;
     const end = Date.now();
     this._ultimo_caso_escrito.duration_ms = end - start;
     this._ultimo_caso_escrito.status = status;
   }
 
-  async log_escritos(msg: string) {
+  log_escritos(msg: string) {
     this._pushLog(this._casos_escritos_logs, msg);
   }
 
   // ====================================================================
-  // 2. LÓGICA DE CASOS VERBALES (Nuevo)
+  // 2. LÓGICA DE CASOS VERBALES
   // ====================================================================
 
   async casos_verbales() {
@@ -120,38 +124,38 @@ export class MetricsService {
     };
   }
 
-  async count_casos_verbales() {
+  count_casos_verbales() {
     this._casos_verbales++;
   }
 
-  async count_casos_verbales_procesados() {
+  count_casos_verbales_procesados() {
     this._casos_verbales_procesados++;
   }
 
-  async count_casos_verbales_error() {
+  count_casos_verbales_error() {
     this._casos_verbales_error++;
   }
 
-  async set_caso_verbal(item: Partial<CasoMetric>) {
+  set_caso_verbal(item: Partial<CasoMetric>) {
     this._ultimo_caso_verbal.rad_open = item.rad_open ?? "";
     this._ultimo_caso_verbal.last_run = item.last_run ?? null;
     this._ultimo_caso_verbal.duration_ms = 0;
     this._ultimo_caso_verbal.status = null;
   }
 
-  async update_caso_verbal(status: 'SUCCESS' | 'FAILURE') {
+  update_caso_verbal(status: 'SUCCESS' | 'FAILURE') {
     const start = this._ultimo_caso_verbal.last_run instanceof Date ? this._ultimo_caso_verbal.last_run.getTime() : 0;
     const end = Date.now();
     this._ultimo_caso_verbal.duration_ms = end - start;
     this._ultimo_caso_verbal.status = status;
   }
 
-  async log_verbales(msg: string) {
+  log_verbales(msg: string) {
     this._pushLog(this._casos_verbales_logs, msg);
   }
 
   // ====================================================================
-  // 3. LÓGICA DE CASOS OV (Nuevo)
+  // 3. LÓGICA DE CASOS OV
   // ====================================================================
 
   async casos_ov() {
@@ -164,33 +168,52 @@ export class MetricsService {
     };
   }
 
-  async count_casos_ov() {
+  count_casos_ov() {
     this._casos_ov++;
   }
 
-  async count_casos_ov_procesados() {
+  count_casos_ov_procesados() {
     this._casos_ov_procesados++;
   }
 
-  async count_casos_ov_error() {
+  count_casos_ov_error() {
     this._casos_ov_error++;
   }
 
-  async set_caso_ov(item: Partial<CasoMetric>) {
+  set_caso_ov(item: Partial<CasoMetric>) {
     this._ultimo_caso_ov.rad_open = item.rad_open ?? "";
     this._ultimo_caso_ov.last_run = item.last_run ?? null;
     this._ultimo_caso_ov.duration_ms = 0;
     this._ultimo_caso_ov.status = null;
   }
 
-  async update_caso_ov(status: 'SUCCESS' | 'FAILURE') {
+  update_caso_ov(status: 'SUCCESS' | 'FAILURE') {
     const start = this._ultimo_caso_ov.last_run instanceof Date ? this._ultimo_caso_ov.last_run.getTime() : 0;
     const end = Date.now();
     this._ultimo_caso_ov.duration_ms = end - start;
     this._ultimo_caso_ov.status = status;
   }
 
-  async log_ov(msg: string) {
+  log_ov(msg: string) {
     this._pushLog(this._casos_ov_logs, msg);
+  }
+
+  // ====================================================================
+  // 3. LÓGICA DE CARTAS PROYECTAS
+  // ====================================================================
+
+  async cartas_proyectadas() {
+    return {
+      total_cartas: this._cartas,
+      logs: this._cartas_logs
+    }
+  }
+
+  count_carta_proyectada() {
+    this._cartas++;
+  }
+
+  log_carta_proyectada(msg: string) {
+    this._pushLog(this._cartas_logs, msg);
   }
 }

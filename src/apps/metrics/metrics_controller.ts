@@ -19,4 +19,9 @@ export class MetricsController {
   async casos_ov() {
     return this.service.casos_ov();
   }
+
+  @Get("worker/cartas-proyectadas")
+  async cartas_proyectadas() {
+    return this.service.cartas_proyectadas()
+  }
 }
