@@ -39,9 +39,6 @@ export default () => ({
   session: {
     secret: process.env.SESSION_SECRET
   },
-  csrf: {
-    secret: process.env.CSRF_SECRET
-  },
   smtp: {
     host: process.env.SMTP_HOST,
     port: parseInt(process.env.SMTP_PORT!, 10),
