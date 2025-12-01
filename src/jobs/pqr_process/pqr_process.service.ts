@@ -8,7 +8,7 @@ import { CHECKLIST_ITEMS } from "src/utils/pqr_checklist_items";
 import { MetricsService } from "@app/metrics/metrics_service";
 import { PqrChatEntity } from "@app/bandeja/entity/pqr-chat";
 import { PqrCasoEntity } from "@app/bandeja/entity/pqr-caso";
-import { HttpException, Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { PqrEstadoEnum } from "src/utils/pqr_estados_enum";
 import { S3_CLIENT } from "@shared/aws-s3/aws-s3.module";
 import { ConfigService } from "@nestjs/config";
@@ -105,7 +105,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
    */
-  @Cron("* * * * * *", { disabled: process.env.SERVER_ENV == '' })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
   async casos_escritos_afinia() {
     if (this.casos_escritos_bussy == true) return;
     if (this.metrics._casos_escritos_status == "DISABLE") return;
