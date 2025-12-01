@@ -24,7 +24,6 @@ async function bootstrap() {
   });
 
   const configService = app.get(ConfigService);
-  const host = configService.get<any>("server.host");
   const port = configService.get<any>("server.port");
   const env = configService.get<string>("server.env");
   const cors_origin = configService.get<string>("cors.origin");
@@ -97,10 +96,6 @@ async function bootstrap() {
   swaggerConfig.setTitle("HLA");
   swaggerConfig.setDescription("Documentación");
   swaggerConfig.setVersion("1.0");
-  
-  if (env != "dev") {
-    swaggerConfig.addServer("/api");
-  }
 
   const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig.build());
 
@@ -108,7 +103,7 @@ async function bootstrap() {
     customSiteTitle: "HLA Api rest"
   });
 
-  await app.listen(port, host);
+  await app.listen(port);
 }
 
 bootstrap();

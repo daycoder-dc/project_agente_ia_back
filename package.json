@@ -8,8 +8,9 @@
   "scripts": {
     "build": "nest build",
     "start": "nest start --env-file .env",
-    "start:dev": "nest start --env-file .env.dev --watch",
-    "start:pdf": "uvicorn servers.pdf_convert_server:app --host 127.0.0.1 --port 3201"
+    "start:dev": "nest start --env-file .env --watch",
+    "start:pdf": "uvicorn servers.pdf_convert_server:app --host 127.0.0.1 --port 3201",
+    "start:bot": "uvicorn servers.mercurio_bot:app --host 127.0.0.1 --port 3202"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.906.0",
