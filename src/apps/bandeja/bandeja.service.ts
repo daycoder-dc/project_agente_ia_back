@@ -69,25 +69,31 @@ export class BandejaService {
   async findAll(session: ISessionUsuario) {
     const proyecto = session.data.proyecto.nombre;
 
-    const filtro_tabla: Record<string, string> = {
-      "Afinia": "pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales')",
-      "Aire": "pu.tabla_origen = 'mercurio_aire_pendientes'"
-    };
-
-    const filtro_area = session.data.area == null ?
-      filtro_tabla[proyecto] :
-      session.data.area == "verbales" ?
-        filtro_tabla[proyecto].concat(" and pu.verbales = true") :
-        filtro_tabla[proyecto].concat(" and pu.verbales = false");
-
-    const data = await this.dts.getRepository(PqrUnificadaEntity)
+    const query = this.dts.getRepository(PqrUnificadaEntity)
       .createQueryBuilder("pu")
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
-      .leftJoinAndSelect("caso.estado", "estado")
-      .where(filtro_area)
-      .andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
-      .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado')")
-      .getMany();
+      .leftJoinAndSelect("caso.estado", "estado");
+
+    if (proyecto == "Afinia") {
+      query
+        .where("pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales')")
+        .andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
+        .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado')");
+
+      if (session.data.area != null) {
+        if (session.data.area == "verbales") {
+          query.andWhere("pu.verbales = true");
+        }
+        else {
+          query.andWhere("pu.verbales = false");
+        }
+      }
+    }
+    else {
+      query
+        .where("pu.tabla_origen = 'mercurio_aire_pendientes'")
+        .andWhere("pu.asunto in ('RECLAMO')")
+    }
 
     const toISODate = (date: Date | string | null) => {
       if (date == null) return null;
@@ -100,7 +106,7 @@ export class BandejaService {
       return `${year}-${month}-${day}`;
     }
 
-    return data.map(item => ({
+    return (await query.getMany()).map(item => ({
       id: item.id,
       tabla_origen: item.tabla_origen,
       rad_open: item.rad_open,
