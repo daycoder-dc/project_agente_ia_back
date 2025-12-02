@@ -41,6 +41,7 @@ export class PqrProcessService {
   @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
   async casos_verbales_afinia() {
     if (this.casos_verbales_bussy == true) return;
+    if (this.metrics._casos_verbales_status == "DISABLE") return;
 
     const query = await this.dts.query<any[]>(`
       select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion 
@@ -107,6 +108,7 @@ export class PqrProcessService {
   @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
   async casos_escritos_afinia() {
     if (this.casos_escritos_bussy == true) return;
+    if (this.metrics._casos_escritos_status == "DISABLE") return;
 
     const bucket = this.config.get<any>("s3.bucket");
     
@@ -208,10 +210,18 @@ export class PqrProcessService {
 
         await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
       }
-      catch (err) {
+      catch (err) {        
         this.metrics.count_casos_escritos_error();
         this.metrics.update_caso_escrito("FAILURE");
         this.metrics.log_escritos(`❌ [error] rad open: ${item.rad_open} -- ${err?.toString()}`);
+
+        if (err.response.data) {
+          const data = JSON.parse(Buffer.from(err.response.data).toString());
+                    
+          for (const item of data.logs?.split(",")) {
+            this.metrics.log_escritos(`Bot - ${item}`);
+          }
+        }
 
         await registrar_caso(item, "", PqrEstadoEnum.PROCESADO_ERROR);
         this.casos_escritos_bussy = false;
@@ -225,6 +235,7 @@ export class PqrProcessService {
   @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
   async casos_oficina_virtual_afinia() {
     if (this.casos_ov_bussy == true) return;
+    if (this.metrics._casos_ov_status == "DISABLE") return;
 
     const query = await this.dts.query<any[]>(`
       select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion 

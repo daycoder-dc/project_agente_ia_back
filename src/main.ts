@@ -97,6 +97,10 @@ async function bootstrap() {
   swaggerConfig.setDescription("Documentación");
   swaggerConfig.setVersion("1.0");
 
+  if (env != "dev") {
+    swaggerConfig.addServer("/api");
+  }
+
   const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig.build());
 
   SwaggerModule.setup("docs", app, documentFactory, {

@@ -8,6 +8,8 @@ export type CasoMetric = {
   status: 'SUCCESS' | 'FAILURE' | null,
 }
 
+export type statusCaso = "DISABLE" | "ENABLE";
+
 @Injectable()
 export class MetricsService {
   private readonly logger = new Logger(MetricsService.name);
@@ -17,6 +19,7 @@ export class MetricsService {
   private _casos_escritos_procesados = 0;
   private _casos_escritos_error = 0;
   private _casos_escritos_logs: string[] = [];
+  public _casos_escritos_status: statusCaso = "ENABLE";
 
   private readonly _ultimo_caso_escrito: CasoMetric = {
     rad_open: "",
@@ -30,6 +33,7 @@ export class MetricsService {
   private _casos_verbales_procesados = 0;
   private _casos_verbales_error = 0;
   private _casos_verbales_logs: string[] = [];
+  public _casos_verbales_status: statusCaso = "ENABLE";
 
   private readonly _ultimo_caso_verbal: CasoMetric = {
     rad_open: "",
@@ -43,6 +47,7 @@ export class MetricsService {
   private _casos_ov_procesados = 0;
   private _casos_ov_error = 0;
   private _casos_ov_logs: string[] = [];
+  public _casos_ov_status: statusCaso = "ENABLE";
 
   private readonly _ultimo_caso_ov: CasoMetric = {
     rad_open: "",
@@ -58,7 +63,7 @@ export class MetricsService {
   // --- FUNCIÓN UTILITARIA (Manejo de Logs) ---
   private _pushLog(logsArray: string[], msg: string): void {
     const timestampedMsg = `[${new Date().toISOString()}] ${msg}`;
-    if (logsArray.length >= 999) {
+    if (logsArray.length >= 100) {
       logsArray.shift(); // Elimina el log más antiguo
     }
     
@@ -70,8 +75,9 @@ export class MetricsService {
   // 1. LÓGICA DE CASOS ESCRITOS (Basado en tu código original)
   // ====================================================================
 
-  async casos_escritos() {
+  casos_escritos() {
     return {
+      status: this._casos_escritos_status,
       total_casos: this._casos_escritos,
       total_procesados: this._casos_escritos_procesados,
       total_error: this._casos_escritos_error,
@@ -110,12 +116,30 @@ export class MetricsService {
     this._pushLog(this._casos_escritos_logs, msg);
   }
 
+  casos_escritos_reset() {
+    this._casos_escritos = 0;
+    this._casos_escritos_procesados = 0;
+    this._casos_escritos_error = 0;
+    this._casos_escritos_logs = [];
+
+    return {
+      message: "reset successfull",
+      caso: this.casos_escritos()
+    }
+  }
+
+  casos_escritos_status(status:statusCaso) {
+    this._casos_escritos_status = status;
+    return this.casos_escritos();
+  }
+
   // ====================================================================
   // 2. LÓGICA DE CASOS VERBALES
   // ====================================================================
 
-  async casos_verbales() {
+  casos_verbales() {
     return {
+      status: this._casos_verbales_status,
       total_casos: this._casos_verbales,
       total_procesados: this._casos_verbales_procesados,
       total_error: this._casos_verbales_error,
@@ -154,12 +178,30 @@ export class MetricsService {
     this._pushLog(this._casos_verbales_logs, msg);
   }
 
+  casos_verbales_reset() {
+    this._casos_verbales = 0;
+    this._casos_verbales_procesados = 0;
+    this._casos_verbales_error = 0;
+    this._casos_verbales_logs = [];
+
+    return {
+      message: "reset successfull",
+      caso: this.casos_verbales()
+    }
+  }
+
+  casos_verbales_status(status:statusCaso) {
+    this._casos_verbales_status = status; 
+    return this.casos_verbales();
+  }
+
   // ====================================================================
   // 3. LÓGICA DE CASOS OV
   // ====================================================================
 
-  async casos_ov() {
+  casos_ov() {
     return {
+      status: this._casos_ov_status,
       total_casos: this._casos_ov,
       total_procesados: this._casos_ov_procesados,
       total_error: this._casos_ov_error,
@@ -198,11 +240,28 @@ export class MetricsService {
     this._pushLog(this._casos_ov_logs, msg);
   }
 
+  casos_ov_reset() {
+    this._casos_ov = 0;
+    this._casos_ov_procesados = 0;
+    this._casos_ov_error = 0;
+    this._casos_ov_logs = []
+
+    return {
+      message: "reset successfull",
+      caso: this.casos_ov()
+    } 
+  }
+
+  casos_ov_status(status:statusCaso) {
+    this._casos_ov_status = status;
+    return this.casos_ov();
+  }
+
   // ====================================================================
   // 3. LÓGICA DE CARTAS PROYECTAS
   // ====================================================================
 
-  async cartas_proyectadas() {
+  cartas_proyectadas() {
     return {
       total_cartas: this._cartas,
       logs: this._cartas_logs

@@ -5,10 +5,9 @@ from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium import webdriver
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, status
+from fastapi.responses import FileResponse, JSONResponse
 from dotenv import load_dotenv
-from time import sleep
 import requests
 import tempfile
 import os
@@ -36,13 +35,14 @@ async def descargar_pqr(rad_mercurio:str):
 
 	temp_dir = tempfile.gettempdir()
 	local_filename = os.path.join(temp_dir, f"{rad_mercurio}.pdf")
+	logger = [];
 
 	try:
 		if mercurio_endpoint and mercurio_user and mercurio_pass:
 			driver.get(mercurio_endpoint)
 
 			WebDriverWait(driver, 5).until(EC.visibility_of_element_located((By.ID, "ingresar")))
-			print("✅ [info] login cargado")
+			logger.append("✅ [info] login cargado")
 
 			# formulario login
 			username_input = driver.find_element(By.ID, "usuario")
@@ -54,24 +54,24 @@ async def descargar_pqr(rad_mercurio:str):
 			password_input.send_keys(mercurio_pass)
 			login_button.click()
 
-			print("✅ [info] login enviado")
+			logger.append("✅ [info] login enviado")
 
 			# validación en caso de que exista una sessión
 			try:
 				alert = WebDriverWait(driver, 10).until(EC.alert_is_present())
 				alert.accept()
 
-				print("✅ [info] nueva sessión genearada")
+				logger.append("✅ [info] nueva sessión genearada")
 			except:
 				pass
 
 			WebDriverWait(driver, 50).until(EC.visibility_of_element_located((By.ID, "Bar7")))
-			print("✅ [info] dashboard cargada")
+			logger.append("✅ [info] dashboard cargada")
 
 			driver.get(f"{mercurio_endpoint}/ControlDoc/ParaDocumentos.jsp")
 
 			WebDriverWait(driver, 5).until(EC.visibility_of_element_located((By.ID, "form1")))
-			print("✅ [info] formulario cargado")
+			logger.append("✅ [info] formulario cargado")
 
 			main_window = driver.current_window_handle
 
@@ -93,14 +93,14 @@ async def descargar_pqr(rad_mercurio:str):
 			aceptar_button.click()
 
 			WebDriverWait(driver, 5).until(EC.visibility_of_element_located((By.ID, "resultado")))
-			print(f"✅ [info] rad mercurio {rad_mercurio} cargado")
+			logger.append(f"✅ [info] rad mercurio {rad_mercurio} cargado")
 
 			if (len(driver.window_handles) > 1):
 				target_window = [w for w in driver.window_handles if w != main_window][0]
 				driver.switch_to.window(target_window)
 				driver.close()
 
-				print("✅ [info] ventana del visor cerrada y foco regresado a la ventana principal.")
+				logger.append("✅ [info] ventana del visor cerrada y foco regresado a la ventana principal.")
 				driver.switch_to.window(main_window)
 
 			tabla = driver.find_element(By.CSS_SELECTOR, "#resultado tbody")
@@ -110,23 +110,23 @@ async def descargar_pqr(rad_mercurio:str):
 				pdf_button = fila.find_elements(By.XPATH, "//a[contains(@href, 'verImagen')]")
 
 				if (len(pdf_button) >= 1):
-					print("✅ [info] documento encontrado")
+					logger.append("✅ [info] documento encontrado")
 
 					pdf_button[0].click()
 
 					WebDriverWait(driver, 5).until(EC.number_of_windows_to_be(2))
-					print("✅ [info] documento pdf listo para descargar")
+					logger.append("✅ [info] documento pdf listo para descargar")
 
 					pdf_window = [w for w in driver.window_handles if w != main_window][0]
 					driver.switch_to.window(pdf_window)
 					pdf_url = driver.current_url
-					print(f"✅ [info] URL del PDF: {pdf_url}")
+					logger.append(f"✅ [info] URL del PDF: {pdf_url}")
 					break
 
 			if not pdf_url:
 				raise HTTPException(status_code=404, detail=f"No se encontró PDF para el rad: {rad_mercurio}")
 
-			print("✅ [info] Iniciando descarga del PDF ...")
+			logger.append("✅ [info] Iniciando descarga del PDF ...")
 
 			resp = requests.get(pdf_url, headers={'User-Agent': 'Mozilla/5.0'}, stream=True)
 
@@ -137,7 +137,7 @@ async def descargar_pqr(rad_mercurio:str):
 				for chunk in resp.iter_content(chunk_size=8192):
 					f.write(chunk)
 
-			print("✅ [info] descarga completada")
+			logger.append("✅ [info] descarga completada")
 
 			return FileResponse(
 				path=local_filename,
@@ -145,8 +145,18 @@ async def descargar_pqr(rad_mercurio:str):
 				media_type="application/pdf"
 			)
 
-	except Exception as e:
-		raise HTTPException(status_code=500, detail=str(e))
+	except HTTPException as e:
+		print(e)
+
+		logger.append(f"✖️ [Error] {str(e)}")
+
+		return JSONResponse(
+			status_code= status.HTTP_500_INTERNAL_SERVER_ERROR,
+			content= {
+				"detail": e.detail,
+				"logs": ",".join(logger)
+			}
+		)
 	finally:
 		driver.quit()
-		print("✅ [info] driver cerrado")
+		logger.append("✅ [info] driver cerrado")
