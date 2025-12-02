@@ -34,6 +34,7 @@ export class PqrProcessService {
   private casos_escritos_bussy = false;
   private casos_verbales_bussy = false;
   private casos_ov_bussy = false;
+  private cartas_bussy = false;
 
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
@@ -320,18 +321,56 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza la validación y actualización de estado, para casos con carta proyectada
    */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "" })
   async casos_carta_proyectada() {
+    if (this.cartas_bussy == true) return;
+
     const query = await this.dts.query<any[]>(`
-      select pc.id, pu.rad_open from hla_adm.pqr_caso pc 
-      inner join data_general.pqr_unificada pu on pu.id = pc.origen_id
-      inner join data_general.registros_response_s3 rrs on rrs.numero_reclamo_sgc = pu.rad_open
-      where pc.estado_id = 3 order by pc.fecha_systema asc;
+      select pc.id, pu.rad_open, max(rrs.version_archivo) as "version"
+      from data_general.registros_response_s3 rrs 
+      inner join data_general.pqr_unificada pu on pu.rad_open = rrs.numero_reclamo_sgc
+      inner join hla_adm.pqr_caso pc on pc.origen_id = pu.id
+      where rrs.tipo_archivo = 'pdf'
+      group by rrs.numero_reclamo_sgc, pu.rad_open, pc.id order by pc.id desc;
     `);
 
+    this.cartas_bussy = true;
+
     for (const item of query) {
-      await this.carta_proyectada(item.rad_open, item.id);
+      const pqr_caso = await this.dts.getRepository(PqrCasoEntity)
+        .createQueryBuilder("pqr")
+        .leftJoinAndSelect("pqr.origen", "origen")
+        .leftJoinAndSelect("origen.registro_carta", "registro_carta")
+        .where("pqr.eliminado = false and pqr.id = :caso_id", { caso_id: item.id })
+        .getOne();
+
+      if (pqr_caso && pqr_caso.carta_version != item.version) {
+        pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
+
+        const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
+        const current_time = new Date();
+
+        if (carta_ruta) {
+          await this.dts.transaction(async (manager) => {
+            await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
+              estado_id: PqrEstadoEnum.CARTA_PROYECTADA,
+              carta_url: carta_ruta,
+              carta_version: item.version
+            });
+
+            await manager.update(PqrHistorialEntity, {
+              caso_id: pqr_caso.id,
+              estado_id: PqrEstadoEnum.CARTA_PROYECTADA
+            }, { marcado: true, fecha_marcado: current_time.toISOString() });
+
+            this.metrics.count_carta_proyectada();
+            this.metrics.log_carta_proyectada(`✅ [info] rad open: ${item.rad_open} - carta proyectada`);
+          });
+        }
+      }
     }
+
+    this.cartas_bussy = false;
   }
 
   private async process_verbales(rad_open: string, caso_id: number) {
@@ -683,39 +722,6 @@ export class PqrProcessService {
         });
       }
     });
-  }
-
-  private async carta_proyectada(rad_open: string, caso_id: number) {
-    const pqr_caso = await this.dts.getRepository(PqrCasoEntity)
-      .createQueryBuilder("pqr")
-      .leftJoinAndSelect("pqr.origen", "origen")
-      .leftJoinAndSelect("origen.registro_carta", "registro_carta")
-      .where("pqr.eliminado = false and pqr.id = :caso_id", { caso_id })
-      .getOne();
-
-    if (pqr_caso && pqr_caso.estado_id == PqrEstadoEnum.PROCESADO_CLASIFICADO) {
-      pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
-
-      const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
-      const current_time = new Date();
-
-      if (carta_ruta) {
-        await this.dts.transaction(async (manager) => {
-          await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
-            estado_id: PqrEstadoEnum.CARTA_PROYECTADA,
-            carta_url: carta_ruta
-          });
-
-          await manager.update(PqrHistorialEntity, {
-            caso_id: pqr_caso.id,
-            estado_id: PqrEstadoEnum.CARTA_PROYECTADA
-          }, { marcado: true, fecha_marcado: current_time.toISOString() });
-
-          this.metrics.count_carta_proyectada()
-          this.metrics.log_carta_proyectada(`✅ [info] rad open: ${rad_open} - carta proyectada`);
-        });
-      }
-    }
   }
 
   private timeStamp() {

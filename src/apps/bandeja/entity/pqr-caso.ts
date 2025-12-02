@@ -55,6 +55,9 @@ export class PqrCasoEntity {
   @Column({ type: "text", nullable: true })
   carta_url: string | null;
 
+  @Column({ type: "int4", nullable: false, default: 0 })
+  carta_version: number;
+
   @Column({ type: "int" })
   estado_id: number;
 
