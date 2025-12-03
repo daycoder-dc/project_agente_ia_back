@@ -34,11 +34,12 @@ export class PqrProcessService {
   private casos_escritos_bussy = false;
   private casos_verbales_bussy = false;
   private casos_ov_bussy = false;
+  private cartas_bussy = false;
 
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async casos_verbales_afinia() {
     if (this.casos_verbales_bussy == true) return;
     if (this.metrics._casos_verbales_status == "DISABLE") return;
@@ -105,7 +106,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
    */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async casos_escritos_afinia() {
     if (this.casos_escritos_bussy == true) return;
     if (this.metrics._casos_escritos_status == "DISABLE") return;
@@ -165,7 +166,7 @@ export class PqrProcessService {
             await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
           }
 
-          this.metrics.log_escritos(`✅ [info] rad open: ${item.rad_open} -- pqr registrada`);
+          this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr registrada`);
 
           if (caso.pqr_archivo_ruta && caso.pqr_archivo_nombre) {
             this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
@@ -179,7 +180,7 @@ export class PqrProcessService {
 
       this.metrics.count_casos_escritos();
       this.metrics.set_caso_escrito({ rad_open: item.rad_open, last_run: new Date() });
-      this.metrics.log_escritos(`✅ [info] rad open: ${item.rad_open} -- pendiente procesar`);
+      this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pendiente procesar`);
 
       try {
         const bot_mercurio = await lastValueFrom(
@@ -190,7 +191,7 @@ export class PqrProcessService {
           })
         );
 
-        this.metrics.log_escritos(`✅ [info] rad open: ${item.rad_open} -- mercurio pqr descargado`);
+        this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- mercurio pqr descargado`);
 
         const file_buffer = Buffer.from(bot_mercurio.data);
         const folder = "Central_De_Escritos/Afinia/01_raw_data/escritas";
@@ -206,20 +207,20 @@ export class PqrProcessService {
         });
 
         await this.s3.send(command);
-        this.metrics.log_escritos(`✅ [info] rad open: ${item.rad_open} -- pqr cargado al bucket`);
+        this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr cargado al bucket`);
 
         await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
       }
       catch (err) {        
         this.metrics.count_casos_escritos_error();
         this.metrics.update_caso_escrito("FAILURE");
-        this.metrics.log_escritos(`❌ [error] rad open: ${item.rad_open} -- ${err?.toString()}`);
+        this.metrics.log_escritos(`❌ [error] rad open escritos: ${item.rad_open} -- ${err?.toString()}`);
 
         if (err.response.data) {
           const data = JSON.parse(Buffer.from(err.response.data).toString());
                     
           for (const item of data.logs?.split(",")) {
-            this.metrics.log_escritos(`Bot - ${item}`);
+            this.metrics.log_escritos(`[info] rad open escritos: ${item.rad_open} Bot - ${item}`);
           }
         }
 
@@ -232,10 +233,10 @@ export class PqrProcessService {
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async casos_oficina_virtual_afinia() {
     if (this.casos_ov_bussy == true) return;
-    if (this.metrics._casos_ov_status == "DISABLE") return;
+    if (this.metrics._casos_ov_status == "DISABLE") return;;
 
     const query = await this.dts.query<any[]>(`
       select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion 
@@ -299,7 +300,7 @@ export class PqrProcessService {
   /**
     * Ejecuta una vez al día a las 5:00 a.m. - 10:00 a.m UTC, limpia los casos residuales
   */
-  @Cron("0 0 10 * * *", { disabled: process.env.SERVER_ENV == 'dev' })
+  @Cron("0 0 10 * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async caso_pqr_clean() {
     try {
       await this.dts.query(`
@@ -320,22 +321,60 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza la validación y actualización de estado, para casos con carta proyectada
    */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == 'dev' })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "" })
   async casos_carta_proyectada() {
+    if (this.cartas_bussy == true) return;
+
     const query = await this.dts.query<any[]>(`
-      select pc.id, pu.rad_open from hla_adm.pqr_caso pc 
-      inner join data_general.pqr_unificada pu on pu.id = pc.origen_id
-      inner join data_general.registros_response_s3 rrs on rrs.numero_reclamo_sgc = pu.rad_open
-      where pc.estado_id = 3 order by pc.fecha_systema asc;
+      select pc.id, pu.rad_open, max(rrs.version_archivo) as "version"
+      from data_general.registros_response_s3 rrs 
+      inner join data_general.pqr_unificada pu on pu.rad_open = rrs.numero_reclamo_sgc
+      inner join hla_adm.pqr_caso pc on pc.origen_id = pu.id
+      where rrs.tipo_archivo = 'pdf'
+      group by rrs.numero_reclamo_sgc, pu.rad_open, pc.id order by pc.id desc;
     `);
 
+    this.cartas_bussy = true;
+
     for (const item of query) {
-      await this.carta_proyectada(item.rad_open, item.id);
+      const pqr_caso = await this.dts.getRepository(PqrCasoEntity)
+        .createQueryBuilder("pqr")
+        .leftJoinAndSelect("pqr.origen", "origen")
+        .leftJoinAndSelect("origen.registro_carta", "registro_carta")
+        .where("pqr.eliminado = false and pqr.id = :caso_id", { caso_id: item.id })
+        .getOne();
+
+      if (pqr_caso && pqr_caso.carta_version != item.version) {
+        pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
+
+        const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
+        const current_time = new Date();
+
+        if (carta_ruta) {
+          await this.dts.transaction(async (manager) => {
+            await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
+              estado_id: PqrEstadoEnum.CARTA_PROYECTADA,
+              carta_url: carta_ruta,
+              carta_version: item.version
+            });
+
+            await manager.update(PqrHistorialEntity, {
+              caso_id: pqr_caso.id,
+              estado_id: PqrEstadoEnum.CARTA_PROYECTADA
+            }, { marcado: true, fecha_marcado: current_time.toISOString() });
+
+            this.metrics.count_carta_proyectada();
+            this.metrics.log_carta_proyectada(`✅ [info] rad open: ${item.rad_open} - carta proyectada`);
+          });
+        }
+      }
     }
+
+    this.cartas_bussy = false;
   }
 
   private async process_verbales(rad_open: string, caso_id: number) {
-    this.metrics.log_verbales(`✅ [info] rad open: ${rad_open} - Petición Agente IA`);
+    this.metrics.log_verbales(`✅ [info] rad open verbales: ${rad_open} - Petición Agente IA`);
 
     const base = this.config.get<string>("agente.endpoint");
 
@@ -427,7 +466,7 @@ export class PqrProcessService {
 
           this.metrics.count_casos_verbales_procesados();
           this.metrics.update_caso_verbal("SUCCESS");
-          this.metrics.log_verbales(`✅ [info] rad open: ${rad_open} -- procesado - clasificado`);
+          this.metrics.log_verbales(`✅ [info] rad open verbales: ${rad_open} -- procesado - clasificado`);
 
           this.casos_verbales_bussy = false;
         });
@@ -435,7 +474,7 @@ export class PqrProcessService {
       error: (error) => {
         this.metrics.update_caso_verbal("FAILURE");
         this.metrics.count_casos_verbales_error();
-        this.metrics.log_verbales(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
+        this.metrics.log_verbales(`✖️ [Error] rad open verbales: ${rad_open} -- ${error.response?.data["detail"]}`);
 
         this.casos_verbales_bussy = false;
 
@@ -447,7 +486,7 @@ export class PqrProcessService {
   }
 
   private async process_ov(rad_open: string, caso_id: number) {
-    this.metrics.log_ov(`✅ [info] rap open: ${rad_open} - Petición Agente IA`);
+    this.metrics.log_ov(`✅ [info] rap open oficina virtual: ${rad_open} - Petición Agente IA`);
 
     const base = this.config.get<string>("agente.endpoint");
 
@@ -539,7 +578,7 @@ export class PqrProcessService {
 
           this.metrics.count_casos_ov_procesados();
           this.metrics.update_caso_ov("SUCCESS");
-          this.metrics.log_ov(`✅ [info] rad open: ${rad_open} -- procesado - clasificado`);
+          this.metrics.log_ov(`✅ [info] rad open oficina virtual: ${rad_open} -- procesado - clasificado`);
 
           this.casos_ov_bussy = false;
         });
@@ -547,7 +586,7 @@ export class PqrProcessService {
       error: (error) => {
         this.metrics.count_casos_ov_error();
         this.metrics.update_caso_ov("FAILURE");
-        this.metrics.log_ov(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
+        this.metrics.log_ov(`✖️ [Error] rad open oficina virtual: ${rad_open} -- ${error.response?.data["detail"]}`);
 
         this.casos_ov_bussy = false;
 
@@ -559,7 +598,7 @@ export class PqrProcessService {
   }
 
   private async process_fisico(ruta_archivo: string, nombre_archivo: string, caso_id: number, rad_open: string) {
-    this.metrics.log_escritos(`✅ [info] rad open: ${rad_open} - petición Agente IA`);
+    this.metrics.log_escritos(`✅ [info] rad open escritos: ${rad_open} - petición Agente IA`);
 
     const base = this.config.get<string>("agente.endpoint");
     const bucket = this.config.get<any>("s3.bucket");
@@ -668,13 +707,13 @@ export class PqrProcessService {
         this.casos_escritos_bussy = false;
         
         this.metrics.count_casos_escritos_procesados();
-        this.metrics.log_escritos(`✅ [info] rad open: ${rad_open} -- procesado - clasificado`);
+        this.metrics.log_escritos(`✅ [info] rad open escritos: ${rad_open} -- procesado - clasificado`);
         this.metrics.update_caso_escrito("SUCCESS");
       },
       error: async (error) => {
         this.metrics.update_caso_escrito("FAILURE");
         this.metrics.count_casos_escritos_error();
-        this.metrics.log_escritos(`✖️ [Error] rad open: ${rad_open} -- ${error.response?.data["detail"]}`);
+        this.metrics.log_escritos(`✖️ [Error] rad open escritos: ${rad_open} -- ${error.response?.data["detail"]}`);
 
         this.casos_escritos_bussy = false;
 
@@ -683,39 +722,6 @@ export class PqrProcessService {
         });
       }
     });
-  }
-
-  private async carta_proyectada(rad_open: string, caso_id: number) {
-    const pqr_caso = await this.dts.getRepository(PqrCasoEntity)
-      .createQueryBuilder("pqr")
-      .leftJoinAndSelect("pqr.origen", "origen")
-      .leftJoinAndSelect("origen.registro_carta", "registro_carta")
-      .where("pqr.eliminado = false and pqr.id = :caso_id", { caso_id })
-      .getOne();
-
-    if (pqr_caso && pqr_caso.estado_id == PqrEstadoEnum.PROCESADO_CLASIFICADO) {
-      pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
-
-      const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
-      const current_time = new Date();
-
-      if (carta_ruta) {
-        await this.dts.transaction(async (manager) => {
-          await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
-            estado_id: PqrEstadoEnum.CARTA_PROYECTADA,
-            carta_url: carta_ruta
-          });
-
-          await manager.update(PqrHistorialEntity, {
-            caso_id: pqr_caso.id,
-            estado_id: PqrEstadoEnum.CARTA_PROYECTADA
-          }, { marcado: true, fecha_marcado: current_time.toISOString() });
-
-          this.metrics.count_carta_proyectada()
-          this.metrics.log_carta_proyectada(`✅ [info] rad open: ${rad_open} - carta proyectada`);
-        });
-      }
-    }
   }
 
   private timeStamp() {

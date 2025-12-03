@@ -63,7 +63,7 @@ export class MetricsService {
   // --- FUNCIÓN UTILITARIA (Manejo de Logs) ---
   private _pushLog(logsArray: string[], msg: string): void {
     const timestampedMsg = `[${new Date().toISOString()}] ${msg}`;
-    if (logsArray.length >= 100) {
+    if (logsArray.length >= 99) {
       logsArray.shift(); // Elimina el log más antiguo
     }
     
@@ -82,7 +82,7 @@ export class MetricsService {
       total_procesados: this._casos_escritos_procesados,
       total_error: this._casos_escritos_error,
       ultimo_caso: this._ultimo_caso_escrito,
-      logs: this._casos_escritos_logs
+      logs: this._casos_escritos_logs.reverse()
     };
   }
 
@@ -122,6 +122,11 @@ export class MetricsService {
     this._casos_escritos_error = 0;
     this._casos_escritos_logs = [];
 
+    this._ultimo_caso_escrito.rad_open = "";
+    this._ultimo_caso_escrito.last_run = null;
+    this._ultimo_caso_escrito.duration_ms = 0;
+    this._ultimo_caso_escrito.status = null;
+
     return {
       message: "reset successfull",
       caso: this.casos_escritos()
@@ -144,7 +149,7 @@ export class MetricsService {
       total_procesados: this._casos_verbales_procesados,
       total_error: this._casos_verbales_error,
       ultimo_caso: this._ultimo_caso_verbal,
-      logs: this._casos_verbales_logs
+      logs: this._casos_verbales_logs.reverse()
     };
   }
 
@@ -184,6 +189,11 @@ export class MetricsService {
     this._casos_verbales_error = 0;
     this._casos_verbales_logs = [];
 
+    this._ultimo_caso_verbal.rad_open = "";
+    this._ultimo_caso_verbal.last_run = null;
+    this._ultimo_caso_verbal.duration_ms = 0;
+    this._ultimo_caso_verbal.status = null;
+
     return {
       message: "reset successfull",
       caso: this.casos_verbales()
@@ -206,7 +216,7 @@ export class MetricsService {
       total_procesados: this._casos_ov_procesados,
       total_error: this._casos_ov_error,
       ultimo_caso: this._ultimo_caso_ov,
-      logs: this._casos_ov_logs
+      logs: this._casos_ov_logs.reverse()
     };
   }
 
@@ -244,7 +254,12 @@ export class MetricsService {
     this._casos_ov = 0;
     this._casos_ov_procesados = 0;
     this._casos_ov_error = 0;
-    this._casos_ov_logs = []
+    this._casos_ov_logs = [];
+
+    this._ultimo_caso_ov.rad_open = "";
+    this._ultimo_caso_ov.last_run = null;
+    this._ultimo_caso_ov.duration_ms = 0;
+    this._ultimo_caso_ov.status = null;
 
     return {
       message: "reset successfull",
