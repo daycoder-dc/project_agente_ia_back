@@ -77,22 +77,27 @@ export class BandejaService {
     if (proyecto == "Afinia") {
       query
         .where("pu.tabla_origen in ('mercurio_afinia_pendientes', 'mercurio_afinia_verbales')")
-        .andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
         .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado')");
 
       if (session.data.area != null) {
         if (session.data.area == "verbales") {
+          query.andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
           query.andWhere("pu.verbales = true");
         }
-        else {
+        else if (session.data.area == "escritas") {
+          query.andWhere("pu.asunto in ('TMP', 'RECLAMO')")
           query.andWhere("pu.verbales = false");
+        }
+        else {
+          query.andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
         }
       }
     }
     else {
       query
         .where("pu.tabla_origen = 'mercurio_aire_pendientes'")
-        .andWhere("pu.asunto in ('RECLAMO')")
+        .andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
+        .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado')");
     }
 
     const toISODate = (date: Date | string | null) => {

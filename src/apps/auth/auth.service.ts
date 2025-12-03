@@ -466,7 +466,7 @@ export interface ISessionUsuario extends Session {
       id: number;
       nombre: string;
     };
-    area: "escritas" | "verbales" | null,
+    area: "escritas" | "verbales" | "todos" | null,
     chat: {
       session_id: ""
     }

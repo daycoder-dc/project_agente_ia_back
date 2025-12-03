@@ -20,7 +20,8 @@ export class MetricsService {
   private _casos_escritos_error = 0;
   private _casos_escritos_logs: string[] = [];
   public _casos_escritos_status: statusCaso = "ENABLE";
-
+  public _casos_escritos_bussy = false;
+  
   private readonly _ultimo_caso_escrito: CasoMetric = {
     rad_open: "",
     last_run: null,
@@ -34,6 +35,7 @@ export class MetricsService {
   private _casos_verbales_error = 0;
   private _casos_verbales_logs: string[] = [];
   public _casos_verbales_status: statusCaso = "ENABLE";
+  public _casos_verbales_bussy = false;
 
   private readonly _ultimo_caso_verbal: CasoMetric = {
     rad_open: "",
@@ -48,6 +50,7 @@ export class MetricsService {
   private _casos_ov_error = 0;
   private _casos_ov_logs: string[] = [];
   public _casos_ov_status: statusCaso = "ENABLE";
+  public _casos_ov_bussy = false;
 
   private readonly _ultimo_caso_ov: CasoMetric = {
     rad_open: "",
@@ -59,6 +62,7 @@ export class MetricsService {
   // --- MÉTRICAS: CARTAS PROYECTADAS
   private _cartas = 0;
   private _cartas_logs: string[] = [];
+  public _cartas_bussy = false;
 
   // --- FUNCIÓN UTILITARIA (Manejo de Logs) ---
   private _pushLog(logsArray: string[], msg: string): void {
@@ -78,6 +82,7 @@ export class MetricsService {
   casos_escritos() {
     return {
       status: this._casos_escritos_status,
+      is_bussy: this._casos_escritos_bussy,
       total_casos: this._casos_escritos,
       total_procesados: this._casos_escritos_procesados,
       total_error: this._casos_escritos_error,
@@ -99,15 +104,18 @@ export class MetricsService {
   }
 
   set_caso_escrito(item: Partial<CasoMetric>) {
-    this._ultimo_caso_escrito.rad_open = item.rad_open ?? "";
-    this._ultimo_caso_escrito.last_run = item.last_run ?? null;
-    this._ultimo_caso_escrito.duration_ms = 0;
-    this._ultimo_caso_escrito.status = null;
+    if (item.rad_open) this._ultimo_caso_escrito.rad_open = item.rad_open;
+    if (item.last_run) this._ultimo_caso_escrito.last_run = item.last_run;
+    if (item.duration_ms) this._ultimo_caso_escrito.duration_ms = item.duration_ms;
+    if (item.status) this._ultimo_caso_escrito.status = item.status;
   }
 
   update_caso_escrito(status: 'SUCCESS' | 'FAILURE') {
-    const start = this._ultimo_caso_escrito.last_run instanceof Date ? this._ultimo_caso_escrito.last_run.getTime() : 0;
+    const start = this._ultimo_caso_escrito.last_run instanceof Date ? 
+      this._ultimo_caso_escrito.last_run.getTime() : 0;
+
     const end = Date.now();
+
     this._ultimo_caso_escrito.duration_ms = end - start;
     this._ultimo_caso_escrito.status = status;
   }
@@ -145,6 +153,7 @@ export class MetricsService {
   casos_verbales() {
     return {
       status: this._casos_verbales_status,
+      is_bussy: this._casos_verbales_bussy,
       total_casos: this._casos_verbales,
       total_procesados: this._casos_verbales_procesados,
       total_error: this._casos_verbales_error,
@@ -166,15 +175,18 @@ export class MetricsService {
   }
 
   set_caso_verbal(item: Partial<CasoMetric>) {
-    this._ultimo_caso_verbal.rad_open = item.rad_open ?? "";
-    this._ultimo_caso_verbal.last_run = item.last_run ?? null;
-    this._ultimo_caso_verbal.duration_ms = 0;
-    this._ultimo_caso_verbal.status = null;
+    if (item.rad_open) this._ultimo_caso_verbal.rad_open = item.rad_open;
+    if (item.last_run) this._ultimo_caso_verbal.last_run = item.last_run;
+    if (item.duration_ms) this._ultimo_caso_verbal.duration_ms = item.duration_ms;
+    if (item.status) this._ultimo_caso_verbal.status = item.status;
   }
 
   update_caso_verbal(status: 'SUCCESS' | 'FAILURE') {
-    const start = this._ultimo_caso_verbal.last_run instanceof Date ? this._ultimo_caso_verbal.last_run.getTime() : 0;
+    const start = this._ultimo_caso_verbal.last_run instanceof Date ? 
+      this._ultimo_caso_verbal.last_run.getTime() : 0;
+
     const end = Date.now();
+
     this._ultimo_caso_verbal.duration_ms = end - start;
     this._ultimo_caso_verbal.status = status;
   }
@@ -212,6 +224,7 @@ export class MetricsService {
   casos_ov() {
     return {
       status: this._casos_ov_status,
+      is_bussy: this._casos_ov_bussy,
       total_casos: this._casos_ov,
       total_procesados: this._casos_ov_procesados,
       total_error: this._casos_ov_error,
@@ -233,15 +246,18 @@ export class MetricsService {
   }
 
   set_caso_ov(item: Partial<CasoMetric>) {
-    this._ultimo_caso_ov.rad_open = item.rad_open ?? "";
-    this._ultimo_caso_ov.last_run = item.last_run ?? null;
-    this._ultimo_caso_ov.duration_ms = 0;
-    this._ultimo_caso_ov.status = null;
+    if (item.rad_open) this._ultimo_caso_ov.rad_open = item.rad_open;
+    if (item.last_run) this._ultimo_caso_ov.last_run = item.last_run;
+    if (item.duration_ms) this._ultimo_caso_ov.duration_ms = item.duration_ms;
+    if (item.status) this._ultimo_caso_ov.status = item.status;
   }
 
   update_caso_ov(status: 'SUCCESS' | 'FAILURE') {
-    const start = this._ultimo_caso_ov.last_run instanceof Date ? this._ultimo_caso_ov.last_run.getTime() : 0;
+    const start = this._ultimo_caso_ov.last_run instanceof Date ? 
+      this._ultimo_caso_ov.last_run.getTime() : 0;
+
     const end = Date.now();
+
     this._ultimo_caso_ov.duration_ms = end - start;
     this._ultimo_caso_ov.status = status;
   }
