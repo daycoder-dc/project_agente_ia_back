@@ -34,7 +34,7 @@ export class RpPermisosEntity {
   @Column({ type: "timestamptz", nullable: true, default: () => "CURRENT_TIMESTAMP" })
   fecha_sistema: string;
 
-  @ManyToOne(() => RpRolesEntity)
+  @ManyToOne(() => RpRolesEntity, { onDelete: "CASCADE", onUpdate: "CASCADE" })
   @JoinColumn({ name: "rol_id" })
   rol: RpRolesEntity;
 

@@ -32,7 +32,6 @@ export class PqrProcessService {
 
   private readonly logger = new Logger(PqrProcessService.name);
 
-
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
