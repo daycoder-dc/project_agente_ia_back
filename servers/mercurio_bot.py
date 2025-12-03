@@ -25,7 +25,7 @@ options.add_argument("--headless")
 options.add_argument("--no-sandbox")
 options.add_argument("--disable-dev-shm-usage")
 
-CHROMIUMDRIVER_PATH = "/usr/lib/chromium-browser/chromedriver"
+CHROMIUMDRIVER_PATH = os.getenv("MERCURIO_CHROME_DRIVER")
 
 @app.get("/mercurio")
 async def descargar_pqr(rad_mercurio:str):
