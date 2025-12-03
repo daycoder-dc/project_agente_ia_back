@@ -31,26 +31,23 @@ export class PqrProcessService {
   ) { }
 
   private readonly logger = new Logger(PqrProcessService.name);
-  private casos_escritos_bussy = false;
-  private casos_verbales_bussy = false;
-  private casos_ov_bussy = false;
-  private cartas_bussy = false;
+
 
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
   @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async casos_verbales_afinia() {
-    if (this.casos_verbales_bussy == true) return;
+    if (this.metrics._casos_verbales_bussy == true) return;
     if (this.metrics._casos_verbales_status == "DISABLE") return;
 
     const query = await this.dts.query<any[]>(`
-      select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion 
+      select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion
       from data_general.pqr_unificada pu
       left join data_general.registros_ov_s3 rov on rov.numero_reclamo_sgc = pu.rad_open
-      where not exists (select 1 from hla_adm.pqr_caso pc where pc.origen_id = pu.id) 
+      where not exists (select 1 from hla_adm.pqr_caso pc where pc.origen_id = pu.id)
       and pu.verbales = true
-      and pu.tabla_origen in ('mercurio_afinia_verbales') 
+      and pu.tabla_origen in ('mercurio_afinia_verbales')
       and pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')
       and pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado')
       order by pu.fecha_radicacion desc limit 1;
@@ -61,7 +58,7 @@ export class PqrProcessService {
       this.metrics.set_caso_verbal({ rad_open: item.rad_open, last_run: new Date() });
       this.metrics.log_verbales(`✅ [info] rad open verbales: ${item.rad_open} -- pendiente procesar`);
 
-      this.casos_verbales_bussy = true;
+      this.metrics._casos_verbales_bussy = true;
 
       const current_time = new Date();
       const is_ov = item.oficina_virtual == true;
@@ -108,11 +105,11 @@ export class PqrProcessService {
    */
   @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async casos_escritos_afinia() {
-    if (this.casos_escritos_bussy == true) return;
+    if (this.metrics._casos_escritos_bussy == true) return;
     if (this.metrics._casos_escritos_status == "DISABLE") return;
 
     const bucket = this.config.get<any>("s3.bucket");
-    
+
     const data = await this.dts.query<any[]>(`
       select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, pu.fecha_radicacion, pu.rad_mercurio, pc.id as "caso_id"
       from data_general.pqr_unificada pu
@@ -169,14 +166,14 @@ export class PqrProcessService {
           this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr registrada`);
 
           if (caso.pqr_archivo_ruta && caso.pqr_archivo_nombre) {
-            this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
+            await this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
           }
         }
       });
     }
 
     for (const item of data) {
-      this.casos_escritos_bussy = true;
+      this.metrics._casos_escritos_bussy = true;
 
       this.metrics.count_casos_escritos();
       this.metrics.set_caso_escrito({ rad_open: item.rad_open, last_run: new Date() });
@@ -184,7 +181,7 @@ export class PqrProcessService {
 
       try {
         const bot_mercurio = await lastValueFrom(
-          this.http.get("http://localhost:3202/mercurio", { 
+          this.http.get("http://localhost:3202/mercurio", {
             params: {rad_mercurio: item.rad_mercurio },
             responseType: "arraybuffer",
             timeout: 5 * 60 * 1000
@@ -211,21 +208,31 @@ export class PqrProcessService {
 
         await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
       }
-      catch (err) {        
+      catch (err) {
+        this.metrics._casos_escritos_bussy = false;
+
         this.metrics.count_casos_escritos_error();
         this.metrics.update_caso_escrito("FAILURE");
         this.metrics.log_escritos(`❌ [error] rad open escritos: ${item.rad_open} -- ${err?.toString()}`);
 
-        if (err.response.data) {
-          const data = JSON.parse(Buffer.from(err.response.data).toString());
-                    
-          for (const item of data.logs?.split(",")) {
-            this.metrics.log_escritos(`[info] rad open escritos: ${item.rad_open} Bot - ${item}`);
-          }
+        if (/ECONNREFUSED/g.test(err?.toString())) {
+          return;
         }
 
+        if (err?.response?.data != undefined) {
+          try {
+            const data = JSON.parse(Buffer.from(err.response.data).toString());
+  
+            for (const item2 of data.logs?.split(",")) {
+              this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${item2}`);
+            }
+          } catch (err2) {
+            this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${err2?.toString()}`);
+          }
+        }
+        
         await registrar_caso(item, "", PqrEstadoEnum.PROCESADO_ERROR);
-        this.casos_escritos_bussy = false;
+        break;
       }
     }
   }
@@ -235,23 +242,23 @@ export class PqrProcessService {
   */
   @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async casos_oficina_virtual_afinia() {
-    if (this.casos_ov_bussy == true) return;
+    if (this.metrics._casos_ov_bussy == true) return;
     if (this.metrics._casos_ov_status == "DISABLE") return;;
 
     const query = await this.dts.query<any[]>(`
-      select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion 
+      select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion
       from data_general.pqr_unificada pu
       left join data_general.registros_ov_s3 rov on rov.numero_reclamo_sgc = pu.rad_open
-      where not exists (select 1 from hla_adm.pqr_caso pc where pc.origen_id = pu.id) 
+      where not exists (select 1 from hla_adm.pqr_caso pc where pc.origen_id = pu.id)
       and pu.oficina_virtual = true
-      and pu.tabla_origen in ('mercurio_afinia_pendientes') 
+      and pu.tabla_origen in ('mercurio_afinia_pendientes')
       and pu.asunto in ('TMP', 'RECLAMO')
       and pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado')
       order by pu.fecha_radicacion desc limit 1;
     `);
 
     for (const item of query) {
-      this.casos_ov_bussy = true;
+      this.metrics._casos_ov_bussy = true;
 
       this.metrics.count_casos_ov();
       this.metrics.set_caso_ov({ rad_open: item.rad_open, last_run: new Date() });
@@ -304,12 +311,12 @@ export class PqrProcessService {
   async caso_pqr_clean() {
     try {
       await this.dts.query(`
-        delete from hla_adm.pqr_caso pc 
-        where pc.procesando = true and pc.fecha_systema < now();  
+        delete from hla_adm.pqr_caso pc
+        where pc.procesando = true and pc.fecha_systema < now();
       `);
 
       await this.dts.query(`
-        delete from hla_adm.pqr_caso pc 
+        delete from hla_adm.pqr_caso pc
         where pc.procesado_error = true and pc.fecha_systema < now();
       `);
     }
@@ -321,20 +328,20 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza la validación y actualización de estado, para casos con carta proyectada
    */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "" })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async casos_carta_proyectada() {
-    if (this.cartas_bussy == true) return;
+    if (this.metrics._cartas_bussy == true) return;
 
     const query = await this.dts.query<any[]>(`
       select pc.id, pu.rad_open, max(rrs.version_archivo) as "version"
-      from data_general.registros_response_s3 rrs 
+      from data_general.registros_response_s3 rrs
       inner join data_general.pqr_unificada pu on pu.rad_open = rrs.numero_reclamo_sgc
       inner join hla_adm.pqr_caso pc on pc.origen_id = pu.id
       where rrs.tipo_archivo = 'pdf'
       group by rrs.numero_reclamo_sgc, pu.rad_open, pc.id order by pc.id desc;
     `);
 
-    this.cartas_bussy = true;
+    this.metrics._cartas_bussy = true;
 
     for (const item of query) {
       const pqr_caso = await this.dts.getRepository(PqrCasoEntity)
@@ -370,7 +377,7 @@ export class PqrProcessService {
       }
     }
 
-    this.cartas_bussy = false;
+    this.metrics._cartas_bussy = false;
   }
 
   private async process_verbales(rad_open: string, caso_id: number) {
@@ -430,7 +437,7 @@ export class PqrProcessService {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
               estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
-              marcado: true, 
+              marcado: true,
               fecha_marcado: current_time.toISOString() });
           }
 
@@ -468,7 +475,7 @@ export class PqrProcessService {
           this.metrics.update_caso_verbal("SUCCESS");
           this.metrics.log_verbales(`✅ [info] rad open verbales: ${rad_open} -- procesado - clasificado`);
 
-          this.casos_verbales_bussy = false;
+          this.metrics._casos_verbales_bussy = false;
         });
       },
       error: (error) => {
@@ -476,7 +483,7 @@ export class PqrProcessService {
         this.metrics.count_casos_verbales_error();
         this.metrics.log_verbales(`✖️ [Error] rad open verbales: ${rad_open} -- ${error.response?.data["detail"]}`);
 
-        this.casos_verbales_bussy = false;
+        this.metrics._casos_verbales_bussy = false;
 
         this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
@@ -542,7 +549,7 @@ export class PqrProcessService {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
               estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
-              marcado: true, 
+              marcado: true,
               fecha_marcado: current_time.toISOString() });
           }
 
@@ -580,7 +587,7 @@ export class PqrProcessService {
           this.metrics.update_caso_ov("SUCCESS");
           this.metrics.log_ov(`✅ [info] rad open oficina virtual: ${rad_open} -- procesado - clasificado`);
 
-          this.casos_ov_bussy = false;
+          this.metrics._casos_ov_bussy = false;
         });
       },
       error: (error) => {
@@ -588,7 +595,7 @@ export class PqrProcessService {
         this.metrics.update_caso_ov("FAILURE");
         this.metrics.log_ov(`✖️ [Error] rad open oficina virtual: ${rad_open} -- ${error.response?.data["detail"]}`);
 
-        this.casos_ov_bussy = false;
+        this.metrics._casos_ov_bussy = false;
 
         this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
@@ -669,7 +676,7 @@ export class PqrProcessService {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
               estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
-              marcado: true, 
+              marcado: true,
               fecha_marcado: current_time.toISOString() });
           }
 
@@ -704,18 +711,18 @@ export class PqrProcessService {
           });
         });
 
-        this.casos_escritos_bussy = false;
-        
+        this.metrics._casos_escritos_bussy = false;
+
         this.metrics.count_casos_escritos_procesados();
-        this.metrics.log_escritos(`✅ [info] rad open escritos: ${rad_open} -- procesado - clasificado`);
         this.metrics.update_caso_escrito("SUCCESS");
+        this.metrics.log_escritos(`✅ [info] rad open escritos: ${rad_open} -- procesado - clasificado`);
       },
       error: async (error) => {
-        this.metrics.update_caso_escrito("FAILURE");
-        this.metrics.count_casos_escritos_error();
-        this.metrics.log_escritos(`✖️ [Error] rad open escritos: ${rad_open} -- ${error.response?.data["detail"]}`);
+        this.metrics._casos_escritos_bussy = false;
 
-        this.casos_escritos_bussy = false;
+        this.metrics.count_casos_escritos_error();
+        this.metrics.update_caso_escrito("FAILURE");
+        this.metrics.log_escritos(`✖️ [Error] rad open escritos: ${rad_open} -- ${error.response?.data["detail"]}`);
 
         await this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
