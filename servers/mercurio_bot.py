@@ -1,7 +1,6 @@
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait, Select
 from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium import webdriver
 
@@ -18,17 +17,23 @@ mercurio_endpoint = os.getenv("MERCURIO_DOMAIN")
 mercurio_user = os.getenv("MERCURIO_USER")
 mercurio_pass = os.getenv("MERCURIO_PASS")
 
-app = FastAPI()
-
-options = Options()
-options.add_argument("--headless")
-options.add_argument("--no-sandbox")
-options.add_argument("--disable-dev-shm-usage")
-
 CHROMIUMDRIVER_PATH = os.getenv("MERCURIO_CHROME_DRIVER")
+CHROMEBROWSER_PATH = os.getenv("MERCURIO_CHROME_BROWSER")
+
+app = FastAPI()
 
 @app.get("/mercurio")
 async def descargar_pqr(rad_mercurio:str):
+	if not CHROMIUMDRIVER_PATH or not CHROMEBROWSER_PATH:
+		return  JSONResponse(status_code=500, content={"message": "Error de configuración del servidor."})
+
+	options = webdriver.ChromeOptions()
+
+	options.binary_location = CHROMEBROWSER_PATH
+	options.add_argument("--headless")
+	options.add_argument("--no-sandbox")
+	options.add_argument("--disable-dev-shm-usage")
+
 	service = Service(executable_path=CHROMIUMDRIVER_PATH)
 	driver = webdriver.Chrome(service=service, options=options)
 	pdf_url = None
