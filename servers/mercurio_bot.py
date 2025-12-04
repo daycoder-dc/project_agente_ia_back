@@ -30,11 +30,16 @@ async def descargar_pqr(rad_mercurio:str):
 	options = webdriver.ChromeOptions()
 
 	options.binary_location = CHROMEBROWSER_PATH
+	options.page_load_strategy = "normal"
+
 	options.add_argument("--headless")
 	options.add_argument("--no-sandbox")
 	options.add_argument("--disable-dev-shm-usage")
 	options.add_argument("--disable-gpu")
 	options.add_argument("--window-size=1920,1080")
+
+	user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+	options.add_argument(f'user-agent={user_agent}')
 
 	service = Service(executable_path=CHROMIUMDRIVER_PATH)
 	driver = webdriver.Chrome(service=service, options=options)
@@ -135,7 +140,7 @@ async def descargar_pqr(rad_mercurio:str):
 
 			logger.append("✅ [info] Iniciando descarga del PDF ...")
 
-			resp = requests.get(pdf_url, headers={'User-Agent': 'Mozilla/5.0'}, stream=True)
+			resp = requests.get(pdf_url, headers={'User-Agent': user_agent}, stream=True)
 
 			if resp.status_code != 200:
 				raise HTTPException(status_code=resp.status_code, detail="Error al descargar el PDF desde el URL.")
