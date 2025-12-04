@@ -46,7 +46,7 @@ async def descargar_pqr(rad_mercurio:str):
 		if mercurio_endpoint and mercurio_user and mercurio_pass:
 			driver.get(mercurio_endpoint)
 
-			WebDriverWait(driver, 5).until(EC.visibility_of_element_located((By.ID, "ingresar")))
+			WebDriverWait(driver, 30).until(EC.visibility_of_element_located((By.ID, "ingresar")))
 			logger.append("✅ [info] login cargado")
 
 			# formulario login
@@ -63,7 +63,7 @@ async def descargar_pqr(rad_mercurio:str):
 
 			# validación en caso de que exista una sessión
 			try:
-				alert = WebDriverWait(driver, 10).until(EC.alert_is_present())
+				alert = WebDriverWait(driver, 15).until(EC.alert_is_present())
 				alert.accept()
 
 				logger.append("✅ [info] nueva sessión genearada")
@@ -75,7 +75,7 @@ async def descargar_pqr(rad_mercurio:str):
 
 			driver.get(f"{mercurio_endpoint}/ControlDoc/ParaDocumentos.jsp")
 
-			WebDriverWait(driver, 5).until(EC.visibility_of_element_located((By.ID, "form1")))
+			WebDriverWait(driver, 30).until(EC.visibility_of_element_located((By.ID, "form1")))
 			logger.append("✅ [info] formulario cargado")
 
 			main_window = driver.current_window_handle
@@ -97,7 +97,7 @@ async def descargar_pqr(rad_mercurio:str):
 
 			aceptar_button.click()
 
-			WebDriverWait(driver, 5).until(EC.visibility_of_element_located((By.ID, "resultado")))
+			WebDriverWait(driver, 30).until(EC.visibility_of_element_located((By.ID, "resultado")))
 			logger.append(f"✅ [info] rad mercurio {rad_mercurio} cargado")
 
 			if (len(driver.window_handles) > 1):
@@ -119,7 +119,7 @@ async def descargar_pqr(rad_mercurio:str):
 
 					pdf_button[0].click()
 
-					WebDriverWait(driver, 5).until(EC.number_of_windows_to_be(2))
+					WebDriverWait(driver, 30).until(EC.number_of_windows_to_be(2))
 					logger.append("✅ [info] documento pdf listo para descargar")
 
 					pdf_window = [w for w in driver.window_handles if w != main_window][0]
