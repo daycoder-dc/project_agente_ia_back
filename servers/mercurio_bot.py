@@ -33,6 +33,8 @@ async def descargar_pqr(rad_mercurio:str):
 	options.add_argument("--headless")
 	options.add_argument("--no-sandbox")
 	options.add_argument("--disable-dev-shm-usage")
+	options.add_argument("--disable-gpu")
+	options.add_argument("--window-size=1920,1080")
 
 	service = Service(executable_path=CHROMIUMDRIVER_PATH)
 	driver = webdriver.Chrome(service=service, options=options)
