@@ -60,9 +60,9 @@ async def descargar_pqr(rad_mercurio:str):
 
 	try:
 		if mercurio_endpoint and mercurio_user and mercurio_pass:
-			driver.get(mercurio_endpoint)
+			driver.get(f"{mercurio_endpoint}/")
 
-			WebDriverWait(driver, 30).until(EC.visibility_of_element_located((By.ID, "ingresar")))
+			WebDriverWait(driver, 10).until(EC.visibility_of_element_located((By.ID, "ingresar")))
 			logger.append("✅ [info] login cargado")
 			print("✅ [info] login cargado")
 
@@ -89,13 +89,13 @@ async def descargar_pqr(rad_mercurio:str):
 			except:
 				pass
 
-			WebDriverWait(driver, 50).until(EC.visibility_of_element_located((By.ID, "Bar7")))
+			WebDriverWait(driver, 20).until(EC.visibility_of_element_located((By.ID, "Bar7")))
 			logger.append("✅ [info] dashboard cargada")
 			print("✅ [info] dashboard cargada")
 
 			driver.get(f"{mercurio_endpoint}/ControlDoc/ParaDocumentos.jsp")
 
-			WebDriverWait(driver, 30).until(EC.visibility_of_element_located((By.ID, "form1")))
+			WebDriverWait(driver, 10).until(EC.visibility_of_element_located((By.ID, "form1")))
 			logger.append("✅ [info] formulario cargado")
 			print("✅ [info] formulario cargado")
 
@@ -118,7 +118,7 @@ async def descargar_pqr(rad_mercurio:str):
 
 			aceptar_button.click()
 
-			WebDriverWait(driver, 30).until(EC.visibility_of_element_located((By.ID, "resultado")))
+			WebDriverWait(driver, 10).until(EC.visibility_of_element_located((By.ID, "resultado")))
 			logger.append(f"✅ [info] rad mercurio {rad_mercurio} cargado")
 			print(f"✅ [info] rad mercurio {rad_mercurio} cargado")
 
@@ -144,7 +144,7 @@ async def descargar_pqr(rad_mercurio:str):
 
 					pdf_button[0].click()
 
-					WebDriverWait(driver, 30).until(EC.number_of_windows_to_be(2))
+					WebDriverWait(driver, 20).until(EC.number_of_windows_to_be(2))
 					logger.append("✅ [info] documento pdf listo para descargar")
 					print("✅ [info] documento pdf listo para descargar")
 
