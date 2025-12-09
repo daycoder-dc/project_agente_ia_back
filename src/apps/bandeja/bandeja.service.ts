@@ -72,7 +72,7 @@ export class BandejaService {
     const query = this.dts.getRepository(PqrUnificadaEntity)
       .createQueryBuilder("pu")
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
-      .leftJoinAndSelect("caso.estado", "estado");
+      // .leftJoinAndSelect("caso.estado", "estado");
 
     if (proyecto == "Afinia") {
       query
@@ -96,8 +96,8 @@ export class BandejaService {
     else {
       query
         .where("pu.tabla_origen = 'mercurio_aire_pendientes'")
-        .andWhere("pu.asunto in ('TMP', 'RECLAMO', 'RECLAMO PQRS VERBALES')")
-        .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo o producción facturado')");
+        .andWhere("pu.asunto in ('TMP', 'RECLAMO')")
+        .andWhere("pu.tipo_pqr in ('Inconformidad con el consumo facturado', 'Error de lectura', 'Cobro de verificación de conexión del servicio')");
     }
 
     const toISODate = (date: Date | string | null) => {

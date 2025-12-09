@@ -6,6 +6,7 @@ requests
 PyMuPDF==1.22.5
 pdf2docx==0.5.6
 selenium
+pytest-playwright
 
 # dependencias python
 # python3-env
@@ -20,3 +21,6 @@ selenium
 # ubicaciones:
 # /usr/bin/chromedriver
 # /usr/bin/google-chrome
+
+# playwright install
+# playwright install-deps
