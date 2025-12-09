@@ -72,7 +72,7 @@ export class BandejaService {
     const query = this.dts.getRepository(PqrUnificadaEntity)
       .createQueryBuilder("pu")
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
-      // .leftJoinAndSelect("caso.estado", "estado");
+      .leftJoinAndSelect("caso.estado", "estado");
 
     if (proyecto == "Afinia") {
       query
