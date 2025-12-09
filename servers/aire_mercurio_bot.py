@@ -35,17 +35,19 @@ async def descargar_pqr(rad_mercurio:str):
 
 	async with async_playwright() as p:
 		browser = await p.chromium.launch()
-		page = await browser.new_page(accept_downloads=True)
+		context = await browser.new_context(accept_downloads=True)
+		page = await context.new_page()
+		login_path = f"{AIRE_ENDPOINT}/index.jsp"
 
 		try:
 			await page.route("**/*", skip_resource)
+			await page.goto(login_path)
+			await page.wait_for_timeout(3)
 
-			await page.goto(f"{AIRE_ENDPOINT}/index.jsp")
 			title_page = await page.title()
 
 			page.on("dialog", lambda dialog: dialog.accept())
 
-			await page.wait_for_timeout(1)
 
 			return JSONResponse(
 				status_code=200,
@@ -53,6 +55,8 @@ async def descargar_pqr(rad_mercurio:str):
 			)
 
 		except Exception as e:
+			print(e)
+
 			return JSONResponse(
 				status_code=500,
 				content= {"error": str(e)}
