@@ -1,7 +1,7 @@
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi import FastAPI, HTTPException
 
-from playwright.async_api import async_playwright
+from playwright.sync_api import sync_playwright
 
 from dotenv import load_dotenv
 import os
@@ -27,27 +27,27 @@ async def descargar_pqr(rad_mercurio:str):
 	if not AIRE_ENDPOINT:
 		raise HTTPException(status_code=500, detail="AIRE_ENDPOINT environment missing")
 
-	async with async_playwright() as p:
-		browser = await p.chromium.launch()
-		page = await browser.new_page(accept_downloads=True)
+	with sync_playwright() as p:
+		browser = p.chromium.launch()
+		page = browser.new_page(accept_downloads=True)
 		login_path = f"{AIRE_ENDPOINT}/index.jsp?err="
 
-		await page.route("**/*", skip_resource)
+		page.route("**/*", skip_resource)
 
 		try:
 			print(f"⌛ [login] cargando la pagina: {login_path}")
-			await page.goto(url=login_path, timeout=30000)
+			page.goto(url=login_path, timeout=30000)
 			print("✅ [login] pagina cargada")
 		except Exception as e:
 			print(f"❌ [login] Error: {str(e)}")
-			await browser.close()
+			browser.close()
 			raise HTTPException(status_code=500, detail="no se pudo cargar la pagina del login")
 
-		title_page = await page.title()
+		title_page = page.title()
 
 		page.on("dialog", lambda dialog: dialog.accept())
 
-		await browser.close()
+		browser.close()
 
 		return JSONResponse(
 			status_code=200,
