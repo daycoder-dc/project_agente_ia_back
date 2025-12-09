@@ -29,6 +29,7 @@ async def descargar_pqr(rad_mercurio:str):
 		browser = await p.chromium.launch()
 		page = await browser.new_page(accept_downloads=True)
 		login_path = f"{AIRE_ENDPOINT}/index.jsp?err="
+		status = 500
 
 		await page.route("**/*", skip_resource)
 
@@ -37,12 +38,13 @@ async def descargar_pqr(rad_mercurio:str):
 			resp = await page.goto(url=login_path, timeout=30000)
 
 			if resp is not None:
-				if (resp.status >= 400):
-					raise Exception(f"La página devolvio un error: {resp.status}")
+				status = resp.status
+				if (status >= 400):
+					raise Exception(f"La página devolvio un error: {status}")
 		except Exception as e:
 			print(f"❌ [login] Error: {str(e)}")
 			await browser.close()
-			raise HTTPException(status_code=500, detail="no se pudo cargar la pagina del login")
+			raise HTTPException(status_code=status, detail="no se pudo cargar la pagina del login")
 
 		print("✅ [login] pagina cargada")
 		title_page = await page.title()
