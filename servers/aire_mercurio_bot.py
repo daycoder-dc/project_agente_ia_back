@@ -28,7 +28,7 @@ async def skip_resource(route):
 	else:
 		await route.continue_()
 
-@app.get("/bot")
+@app.get("/mercurio/aire")
 async def descargar_pqr(rad_mercurio:str):
 	if not AIRE_ENDPOINT:
 		return JSONResponse(status_code=500, content={"error": "AIRE_ENDPOINT environment missing"})
@@ -41,13 +41,17 @@ async def descargar_pqr(rad_mercurio:str):
 
 		try:
 			await page.route("**/*", skip_resource)
+
+			print("⌛ Cargado login ...")
+
 			await page.goto(login_path)
 			await page.wait_for_timeout(3)
+
+			print("✅ Login cargado")
 
 			title_page = await page.title()
 
 			page.on("dialog", lambda dialog: dialog.accept())
-
 
 			return JSONResponse(
 				status_code=200,
