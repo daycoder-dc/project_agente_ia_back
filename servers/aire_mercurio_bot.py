@@ -1,5 +1,5 @@
-from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, HTTPException
 
 from playwright.async_api import async_playwright
 
@@ -25,7 +25,7 @@ async def skip_resource(route):
 @app.get("/mercurio/aire")
 async def descargar_pqr(rad_mercurio:str):
 	if not AIRE_ENDPOINT:
-		return JSONResponse(status_code=500, content={"error": "AIRE_ENDPOINT environment missing"})
+		raise HTTPException(status_code=500, detail="AIRE_ENDPOINT environment missing")
 
 	async with async_playwright() as p:
 		browser = await p.chromium.launch()
@@ -36,13 +36,13 @@ async def descargar_pqr(rad_mercurio:str):
 		await page.route("**/*", skip_resource)
 
 		try:
-			print(f"⌛ cargando la pagina: {login_path} ...")
+			print(f"⌛ [login] cargando la pagina: {login_path} ...")
 			await page.goto(url=login_path, timeout=30000)
-			print("✅ pagina del login cargada")
+			print("✅ [login] pagina cargada")
 		except Exception as e:
-			print(str(e))
+			print(f"❌ [login] Error: {str(e)}")
 			await browser.close()
-			return JSONResponse(status_code=500, content= {"error": "no se pudo cargar la pagina del login"})
+			raise HTTPException(status_code=500, detail="no se pudo cargar la pagina del login")
 
 		title_page = await page.title()
 
