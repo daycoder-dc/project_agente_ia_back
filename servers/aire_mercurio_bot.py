@@ -37,34 +37,25 @@ async def descargar_pqr(rad_mercurio:str):
 		browser = await p.chromium.launch()
 		context = await browser.new_context(accept_downloads=True)
 		page = await context.new_page()
-		login_path = f"{AIRE_ENDPOINT}/index.jsp"
+
+		await page.route("**/*", skip_resource)
 
 		try:
-			await page.route("**/*", skip_resource)
-
 			print("⌛ Cargado login ...")
-
-			await page.goto(login_path)
-			await page.wait_for_timeout(3)
-
-			print("✅ Login cargado")
-
-			title_page = await page.title()
-
-			page.on("dialog", lambda dialog: dialog.accept())
-
-			return JSONResponse(
-				status_code=200,
-				content= {"title": title_page }
-			)
-
-		except Exception as e:
-			print(e)
-
-			return JSONResponse(
-				status_code=500,
-				content= {"error": str(e)}
-			)
-
-		finally:
+			await page.goto(url=f"{AIRE_ENDPOINT}/index.jsp", timeout=5000)
+		except Exception as _:
 			await browser.close()
+			return JSONResponse(status_code=500, content= {"error": "no se pudo cargar la pagina del login"})
+
+		print("✅ Login cargado")
+
+		title_page = await page.title()
+
+		page.on("dialog", lambda dialog: dialog.accept())
+
+		await browser.close()
+
+		return JSONResponse(
+			status_code=200,
+			content= {"title": title_page }
+		)
