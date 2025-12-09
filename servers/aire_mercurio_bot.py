@@ -37,14 +37,14 @@ async def descargar_pqr(rad_mercurio:str):
 			resp = await page.goto(url=login_path, timeout=30000)
 
 			if resp is not None:
-				print("✅ [login] pagina cargada")
-			else:
-				raise Exception(f"La página devolvio un error: {str(resp)}")
+				if (resp.status >= 400):
+					raise Exception(f"La página devolvio un error: {resp.status}")
 		except Exception as e:
 			print(f"❌ [login] Error: {str(e)}")
 			await browser.close()
 			raise HTTPException(status_code=500, detail="no se pudo cargar la pagina del login")
 
+		print("✅ [login] pagina cargada")
 		title_page = await page.title()
 
 		page.on("dialog", lambda dialog: dialog.accept())
