@@ -43,7 +43,9 @@ async def descargar_pqr(rad_mercurio:str):
 		try:
 			print("⌛ Cargado login ...")
 			await page.goto(url=f"{AIRE_ENDPOINT}/index.jsp", timeout=5000)
-		except Exception as _:
+		except Exception as e:
+			print(str(e))
+
 			await browser.close()
 			return JSONResponse(status_code=500, content= {"error": "no se pudo cargar la pagina del login"})
 
