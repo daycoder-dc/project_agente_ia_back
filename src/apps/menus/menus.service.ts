@@ -210,6 +210,12 @@ export class MenusService {
       .where("menu.eliminado = false")
       .getMany();
 
+    const relaciones = await this.dts.getRepository(MenRelacionesEntity)
+      .createQueryBuilder("relacion")
+      .select(["relacion.padre_menu_id", "relacion.hijo_menu_id"])
+      .where("relacion.eliminado = false")
+      .getMany();
+
     /** acceso especial para los admins sin roles y permisos */
     if (session.data.is_admin) {
       if (permisos.length == 0) {
@@ -224,7 +230,7 @@ export class MenusService {
       }
     }
 
-    const menus_base = menus.filter(item => item.base == true).map(item => ({
+    const menu_base = menus.filter(item => item.base == true).map(item => ({
       menu_id: item.id,
       visible: true,
       p_ver: true,
@@ -233,7 +239,37 @@ export class MenusService {
       p_eliminar: true
     }));
 
-    return menus_base.concat(permisos);
+    for (const item of permisos) {
+      if (item.visible == true && (item.p_ver == true || item.p_editar == true || item.p_crear == true)) {
+        menu_base.push({
+          menu_id: item.menu_id,
+          visible: item.visible,
+          p_ver: item.p_ver,
+          p_editar: item.p_editar,
+          p_eliminar: item.p_eliminar,
+          p_crear: item.p_crear
+        });
+      }
+    }
+
+    for (const item of permisos) {
+      if (item.visible == null) {
+        const child_menus = relaciones.filter(cm => cm.padre_menu_id == item.menu_id);
+
+        if (menu_base.some(it2 => child_menus.some(it3 => it3.hijo_menu_id == it2.menu_id))) {
+          menu_base.push({
+            menu_id: item.menu_id,
+            visible: item.visible,
+            p_ver: item.p_ver,
+            p_editar: item.p_editar,
+            p_eliminar: item.p_eliminar,
+            p_crear: item.p_crear
+          });
+        }
+      }
+    }
+    
+    return menu_base;
   }
 
   async getMenusRelaciones() {

@@ -7,6 +7,16 @@ PyMuPDF==1.22.5
 pdf2docx==0.5.6
 selenium
 
+# dependencias python
+# python3-env
+# python3-dev
+
 # dependencias linux
-# chromium-browser
-# chromium-chromedriver
+# sudo apt install build-essential
+# wget -P . https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+# wget -P . https://storage.googleapis.com/chrome-for-testing-public/143.0.7499.40/linux64/chromedriver-linux64.zip
+# sudo apt-get install -y libnss3 libfontconfig libxss1 libgbm-dev
+
+# ubicaciones:
+# /usr/bin/chromedriver
+# /usr/bin/google-chrome

@@ -35,7 +35,7 @@ export class PqrProcessService {
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
+  @Cron("0 * * * * *", { disabled: process.env.CRON_VERBALES_DISABLE == "true" })
   async casos_verbales_afinia() {
     if (this.metrics._casos_verbales_bussy == true) return;
     if (this.metrics._casos_verbales_status == "DISABLE") return;
@@ -102,7 +102,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
    */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
+  @Cron("0 * * * * *", { disabled: process.env.CRON_ESCRITOS_DISABLE == "true" })
   async casos_escritos_afinia() {
     if (this.metrics._casos_escritos_bussy == true) return;
     if (this.metrics._casos_escritos_status == "DISABLE") return;
@@ -239,7 +239,7 @@ export class PqrProcessService {
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
+  @Cron("0 * * * * *", { disabled: process.env.CRON_OV_DISABLE == "true" })
   async casos_oficina_virtual_afinia() {
     if (this.metrics._casos_ov_bussy == true) return;
     if (this.metrics._casos_ov_status == "DISABLE") return;;
@@ -327,7 +327,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza la validación y actualización de estado, para casos con carta proyectada
    */
-  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
+  @Cron("0 * * * * *", { disabled: process.env.CRON_CARTA_DISABLE == "true" })
   async casos_carta_proyectada() {
     if (this.metrics._cartas_bussy == true) return;
 
