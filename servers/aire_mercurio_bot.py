@@ -42,7 +42,7 @@ async def descargar_pqr(rad_mercurio:str):
 
 		try:
 			print("⌛ Cargado login ...")
-			await page.goto(url=f"{AIRE_ENDPOINT}/index.jsp", timeout=5000)
+			await page.goto(url=f"{AIRE_ENDPOINT}/index.jsp", timeout=30000)
 		except Exception as e:
 			print(str(e))
 
