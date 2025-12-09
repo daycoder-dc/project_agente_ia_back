@@ -29,14 +29,13 @@ async def descargar_pqr(rad_mercurio:str):
 
 	async with async_playwright() as p:
 		browser = await p.chromium.launch()
-		context = await browser.new_context(accept_downloads=True)
-		page = await context.new_page()
+		page = await browser.new_page(accept_downloads=True)
 		login_path = f"{AIRE_ENDPOINT}/index.jsp?err="
 
 		await page.route("**/*", skip_resource)
 
 		try:
-			print(f"⌛ [login] cargando la pagina: {login_path} ...")
+			print(f"⌛ [login] cargando la pagina: {login_path}")
 			await page.goto(url=login_path, timeout=30000)
 			print("✅ [login] pagina cargada")
 		except Exception as e:
