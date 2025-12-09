@@ -12,12 +12,6 @@ AIRE_ENDPOINT=os.getenv("AIRE_ENDPOINT")
 AIRE_USER=os.getenv("AIRE_USER")
 AIRE_PASS=os.getenv("AIRE_PASS")
 
-print(f"""
-AIRE_ENDPOINT={AIRE_ENDPOINT}
-AIRE_USER={AIRE_USER}
-AIRE_PASS={AIRE_PASS}
-""")
-
 app = FastAPI()
 
 async def skip_resource(route):
@@ -37,19 +31,18 @@ async def descargar_pqr(rad_mercurio:str):
 		browser = await p.chromium.launch()
 		context = await browser.new_context(accept_downloads=True)
 		page = await context.new_page()
+		login_path = f"{AIRE_ENDPOINT}/index.jsp?err="
 
 		await page.route("**/*", skip_resource)
 
 		try:
-			print("⌛ Cargado login ...")
-			await page.goto(url=f"{AIRE_ENDPOINT}/index.jsp", timeout=30000)
+			print(f"⌛ cargando la pagina: {login_path} ...")
+			await page.goto(url=login_path, timeout=30000)
+			print("✅ pagina del login cargada")
 		except Exception as e:
 			print(str(e))
-
 			await browser.close()
 			return JSONResponse(status_code=500, content= {"error": "no se pudo cargar la pagina del login"})
-
-		print("✅ Login cargado")
 
 		title_page = await page.title()
 
