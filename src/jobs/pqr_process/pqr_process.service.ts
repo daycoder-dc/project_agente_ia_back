@@ -1,11 +1,12 @@
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { ProcessOvirtualDto } from "@app/bandeja/params/process_ovirtual_dto";
 import { ProcessVerbalesDto } from "@app/bandeja/params/process_verbales_dto";
+import { MetricsAfiniaService } from "@app/metrics/metrics_afinia_service";
 import { ProcessFisicoDto } from "@app/bandeja/params/process_fisico_dto";
+import { MetricsAireService } from "@app/metrics/metrics_aire_service";
 import { PqrChecklistEntity } from "@app/bandeja/entity/pqr-checklist";
 import { PqrHistorialEntity } from "@app/bandeja/entity/pqr-historial";
 import { CHECKLIST_ITEMS } from "src/utils/pqr_checklist_items";
-import { MetricsService } from "@app/metrics/metrics_service";
 import { PqrChatEntity } from "@app/bandeja/entity/pqr-chat";
 import { PqrCasoEntity } from "@app/bandeja/entity/pqr-caso";
 import { Inject, Injectable, Logger } from "@nestjs/common";
@@ -27,7 +28,8 @@ export class PqrProcessService {
     private readonly dts: DataSource,
     private readonly config: ConfigService,
     private readonly http: HttpService,
-    private readonly metrics: MetricsService
+    private readonly metrics_afinia: MetricsAfiniaService,
+    private readonly metrics_aire: MetricsAireService
   ) { }
 
   private readonly logger = new Logger(PqrProcessService.name);
@@ -37,8 +39,8 @@ export class PqrProcessService {
   */
   @Cron("0 * * * * *", { disabled: process.env.CRON_VERBALES_DISABLE == "true" })
   async casos_verbales_afinia() {
-    if (this.metrics._casos_verbales_bussy == true) return;
-    if (this.metrics._casos_verbales_status == "DISABLE") return;
+    if (this.metrics_afinia._casos_verbales_bussy == true) return;
+    if (this.metrics_afinia._casos_verbales_status == "DISABLE") return;
 
     const query = await this.dts.query<any[]>(`
       select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion
@@ -53,11 +55,11 @@ export class PqrProcessService {
     `);
 
     for (const item of query) {
-      this.metrics.count_casos_verbales();
-      this.metrics.set_caso_verbal({ rad_open: item.rad_open, last_run: new Date() });
-      this.metrics.log_verbales(`✅ [info] rad open verbales: ${item.rad_open} -- pendiente procesar`);
+      this.metrics_afinia.count_casos_verbales();
+      this.metrics_afinia.set_caso_verbal({ rad_open: item.rad_open, last_run: new Date() });
+      this.metrics_afinia.log_verbales(`✅ [info] rad open verbales: ${item.rad_open} -- pendiente procesar`);
 
-      this.metrics._casos_verbales_bussy = true;
+      this.metrics_afinia._casos_verbales_bussy = true;
 
       const current_time = new Date();
       const is_ov = item.oficina_virtual == true;
@@ -104,8 +106,8 @@ export class PqrProcessService {
    */
   @Cron("0 * * * * *", { disabled: process.env.CRON_ESCRITOS_DISABLE == "true" })
   async casos_escritos_afinia() {
-    if (this.metrics._casos_escritos_bussy == true) return;
-    if (this.metrics._casos_escritos_status == "DISABLE") return;
+    if (this.metrics_afinia._casos_escritos_bussy == true) return;
+    if (this.metrics_afinia._casos_escritos_status == "DISABLE") return;
 
     const bucket = this.config.get<any>("s3.bucket");
 
@@ -162,7 +164,7 @@ export class PqrProcessService {
             await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
           }
 
-          this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr registrada`);
+          this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr registrada`);
 
           if (caso.pqr_archivo_ruta && caso.pqr_archivo_nombre) {
             await this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
@@ -172,11 +174,11 @@ export class PqrProcessService {
     }
 
     for (const item of data) {
-      this.metrics._casos_escritos_bussy = true;
+      this.metrics_afinia._casos_escritos_bussy = true;
 
-      this.metrics.count_casos_escritos();
-      this.metrics.set_caso_escrito({ rad_open: item.rad_open, last_run: new Date() });
-      this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pendiente procesar`);
+      this.metrics_afinia.count_casos_escritos();
+      this.metrics_afinia.set_caso_escrito({ rad_open: item.rad_open, last_run: new Date() });
+      this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pendiente procesar`);
 
       try {
         const bot_mercurio = await lastValueFrom(
@@ -187,7 +189,7 @@ export class PqrProcessService {
           })
         );
 
-        this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- mercurio pqr descargado`);
+        this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- mercurio pqr descargado`);
 
         const file_buffer = Buffer.from(bot_mercurio.data);
         const folder = "Central_De_Escritos/Afinia/01_raw_data/escritas";
@@ -203,16 +205,16 @@ export class PqrProcessService {
         });
 
         await this.s3.send(command);
-        this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr cargado al bucket`);
+        this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr cargado al bucket`);
 
         await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
       }
       catch (err) {
-        this.metrics._casos_escritos_bussy = false;
+        this.metrics_afinia._casos_escritos_bussy = false;
 
-        this.metrics.count_casos_escritos_error();
-        this.metrics.update_caso_escrito("FAILURE");
-        this.metrics.log_escritos(`❌ [error] rad open escritos: ${item.rad_open} -- ${err?.toString()}`);
+        this.metrics_afinia.count_casos_escritos_error();
+        this.metrics_afinia.update_caso_escrito("FAILURE");
+        this.metrics_afinia.log_escritos(`❌ [error] rad open escritos: ${item.rad_open} -- ${err?.toString()}`);
 
         if (/ECONNREFUSED/g.test(err?.toString())) {
           return;
@@ -223,10 +225,10 @@ export class PqrProcessService {
             const data = JSON.parse(Buffer.from(err.response.data).toString());
   
             for (const item2 of data.logs?.split(",")) {
-              this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${item2}`);
+              this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${item2}`);
             }
           } catch (err2) {
-            this.metrics.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${err2?.toString()}`);
+            this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${err2?.toString()}`);
           }
         }
         
@@ -241,8 +243,8 @@ export class PqrProcessService {
   */
   @Cron("0 * * * * *", { disabled: process.env.CRON_OV_DISABLE == "true" })
   async casos_oficina_virtual_afinia() {
-    if (this.metrics._casos_ov_bussy == true) return;
-    if (this.metrics._casos_ov_status == "DISABLE") return;;
+    if (this.metrics_afinia._casos_ov_bussy == true) return;
+    if (this.metrics_afinia._casos_ov_status == "DISABLE") return;;
 
     const query = await this.dts.query<any[]>(`
       select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, rov.nombre_archivo, rov.clave_s3, pu.fecha_radicacion
@@ -257,11 +259,11 @@ export class PqrProcessService {
     `);
 
     for (const item of query) {
-      this.metrics._casos_ov_bussy = true;
+      this.metrics_afinia._casos_ov_bussy = true;
 
-      this.metrics.count_casos_ov();
-      this.metrics.set_caso_ov({ rad_open: item.rad_open, last_run: new Date() });
-      this.metrics.log_ov(`✅ [info] rad open oficina virtual: ${item.rad_open} -- pendiente procesar`);
+      this.metrics_afinia.count_casos_ov();
+      this.metrics_afinia.set_caso_ov({ rad_open: item.rad_open, last_run: new Date() });
+      this.metrics_afinia.log_ov(`✅ [info] rad open oficina virtual: ${item.rad_open} -- pendiente procesar`);
 
       const current_time = new Date();
       const is_ov = item.oficina_virtual == true;
@@ -304,6 +306,143 @@ export class PqrProcessService {
   }
 
   /**
+   * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
+   */
+  @Cron("0 * * * * *", { disabled: process.env.CRON_ESCRITOS_DISABLE == "true" })
+  async casos_escritos_aire() {
+    if (this.metrics_aire._casos_escritos_bussy == true) return;
+    if (this.metrics_aire._casos_escritos_status == "DISABLE") return;
+
+    const bucket = this.config.get<any>("s3.bucket");
+
+    const data = await this.dts.query<any[]>(`
+      select pu.id, pu.rad_open, pu.oficina_virtual, pu.verbales, pu.fecha_radicacion, pu.rad_mercurio, pc.id as "caso_id"
+      from data_general.pqr_unificada pu
+      left join hla_adm.pqr_caso pc on pc.origen_id = pu.id
+      where not exists (select 1 from hla_adm.pqr_caso pc2 where pc2.origen_id = pu.id and pc2.estado_id not in (1, 2))
+      and (pu.verbales = false and pu.oficina_virtual = false)
+      and pu.tabla_origen in ('mercurio_aire_pendientes')
+      and pu.asunto in ('TMP', 'RECLAMO')
+      and pu.tipo_pqr in ('Inconformidad con el consumo facturado', 'Error de lectura', 'Cobro de verificación de conexión del servicio')
+      order by pc.estado_id, pu.fecha_radicacion desc limit 1;
+    `);
+
+    const registrar_caso = async (item: any, file_path: string, estado: PqrEstadoEnum) => {
+      await this.dts.transaction(async (manager) => {
+        const current_time = new Date();
+
+        if (item.caso_id != null) {
+          await manager.delete(PqrCasoEntity, { id: item.caso_id });
+        }
+
+        const is_error = estado == PqrEstadoEnum.PROCESADO_ERROR;
+
+        const caso = await manager.save(PqrCasoEntity, {
+          pqr_cargada: !is_error,
+          pqr_archivo_nombre: !is_error ? `${item.rad_mercurio}.pdf` : null,
+          pqr_archivo_ruta: !is_error ? file_path : null,
+          pqr_archivo_tipo: !is_error ? 'application/pdf' : null,
+          origen_id: item.id,
+          estado_id: estado
+        });
+
+        if (estado == PqrEstadoEnum.PENDIENTE_PROCESAR) {
+          await manager.save(PqrHistorialEntity, {
+            caso_id: caso.id,
+            estado_id: PqrEstadoEnum.PENDIENTE_PROCESAR,
+            marcado: true,
+            fecha_marcado: current_time.toISOString()
+          });
+
+          await manager.save(PqrHistorialEntity, {
+            caso_id: caso.id,
+            estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
+          });
+
+          await manager.save(PqrHistorialEntity, {
+            caso_id: caso.id,
+            estado_id: PqrEstadoEnum.CARTA_PROYECTADA
+          });
+
+          for (const descripcion of CHECKLIST_ITEMS) {
+            await manager.save(PqrChecklistEntity, { caso_id: caso.id, descripcion });
+          }
+
+          this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr registrada`);
+
+          // if (caso.pqr_archivo_ruta && caso.pqr_archivo_nombre) {
+          //   await this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
+          // }
+        }
+      });
+    }
+
+    for (const item of data) {
+      this.metrics_aire._casos_escritos_bussy = true;
+
+      this.metrics_aire.count_casos_escritos();
+      this.metrics_aire.set_caso_escrito({ rad_open: item.rad_open, last_run: new Date() });
+      this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pendiente procesar`);
+
+      try {
+        const bot_mercurio = await lastValueFrom(
+          this.http.get("http://localhost:3203/mercurio/aire", {
+            params: {rad_mercurio: item.rad_mercurio },
+            responseType: "arraybuffer",
+            timeout: 5 * 60 * 1000
+          })
+        );
+
+        this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- mercurio pqr descargado`);
+
+        const file_buffer = Buffer.from(bot_mercurio.data);
+        const folder = "Central_De_Escritos/Air-e/01_raw_data/escritas";
+        const file_name = `${item.rad_open}_${this.timeStamp()}.pdf`;
+        const file_path = path.join(folder, file_name);
+
+        const command = new PutObjectCommand({
+          Bucket: bucket,
+          Key: file_path,
+          Body: file_buffer,
+          ContentType: "application/pdf",
+          ContentDisposition: `attachment; filename="${file_name}"`
+        });
+
+        await this.s3.send(command);
+        this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr cargado al bucket`);
+
+        await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
+      }
+      catch (err) {
+        this.metrics_aire._casos_escritos_bussy = false;
+
+        this.metrics_aire.count_casos_escritos_error();
+        this.metrics_aire.update_caso_escrito("FAILURE");
+        this.metrics_aire.log_escritos(`❌ [error] rad open escritos: ${item.rad_open} -- ${err?.toString()}`);
+
+        if (/ECONNREFUSED/g.test(err?.toString())) {
+          return;
+        }
+
+        if (err?.response?.data != undefined) {
+          try {
+            const data = JSON.parse(Buffer.from(err.response.data).toString());
+  
+            for (const item2 of data.logs?.split(",")) {
+              this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${item2}`);
+            }
+          } catch (err2) {
+            this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${err2?.toString()}`);
+          }
+        }
+        
+        await registrar_caso(item, "", PqrEstadoEnum.PROCESADO_ERROR);
+        break;
+      }
+    }
+  }
+
+  /**
     * Ejecuta una vez al día a las 5:00 a.m. - 10:00 a.m UTC, limpia los casos residuales
   */
   @Cron("0 0 10 * * *", { disabled: process.env.SERVER_ENV == "dev" })
@@ -329,7 +468,7 @@ export class PqrProcessService {
    */
   @Cron("0 * * * * *", { disabled: process.env.CRON_CARTA_DISABLE == "true" })
   async casos_carta_proyectada() {
-    if (this.metrics._cartas_bussy == true) return;
+    if (this.metrics_afinia._cartas_bussy == true) return;
 
     const query = await this.dts.query<any[]>(`
       select pc.id, pu.rad_open, max(rrs.version_archivo) as "version"
@@ -340,7 +479,7 @@ export class PqrProcessService {
       group by rrs.numero_reclamo_sgc, pu.rad_open, pc.id order by pc.id desc;
     `);
 
-    this.metrics._cartas_bussy = true;
+    this.metrics_afinia._cartas_bussy = true;
 
     for (const item of query) {
       const pqr_caso = await this.dts.getRepository(PqrCasoEntity)
@@ -369,18 +508,18 @@ export class PqrProcessService {
               estado_id: PqrEstadoEnum.CARTA_PROYECTADA
             }, { marcado: true, fecha_marcado: current_time.toISOString() });
 
-            this.metrics.count_carta_proyectada();
-            this.metrics.log_carta_proyectada(`✅ [info] rad open: ${item.rad_open} - carta proyectada`);
+            this.metrics_afinia.count_carta_proyectada();
+            this.metrics_afinia.log_carta_proyectada(`✅ [info] rad open: ${item.rad_open} - carta proyectada`);
           });
         }
       }
     }
 
-    this.metrics._cartas_bussy = false;
+    this.metrics_afinia._cartas_bussy = false;
   }
 
   private async process_verbales(rad_open: string, caso_id: number) {
-    this.metrics.log_verbales(`✅ [info] rad open verbales: ${rad_open} - Petición Agente IA`);
+    this.metrics_afinia.log_verbales(`✅ [info] rad open verbales: ${rad_open} - Petición Agente IA`);
 
     const base = this.config.get<string>("agente.endpoint");
 
@@ -470,19 +609,19 @@ export class PqrProcessService {
               PqrEstadoEnum.PROCESADO_CLASIFICADO
           });
 
-          this.metrics.count_casos_verbales_procesados();
-          this.metrics.update_caso_verbal("SUCCESS");
-          this.metrics.log_verbales(`✅ [info] rad open verbales: ${rad_open} -- procesado - clasificado`);
+          this.metrics_afinia.count_casos_verbales_procesados();
+          this.metrics_afinia.update_caso_verbal("SUCCESS");
+          this.metrics_afinia.log_verbales(`✅ [info] rad open verbales: ${rad_open} -- procesado - clasificado`);
 
-          this.metrics._casos_verbales_bussy = false;
+          this.metrics_afinia._casos_verbales_bussy = false;
         });
       },
       error: (error) => {
-        this.metrics.update_caso_verbal("FAILURE");
-        this.metrics.count_casos_verbales_error();
-        this.metrics.log_verbales(`✖️ [Error] rad open verbales: ${rad_open} -- ${error.response?.data["detail"]}`);
+        this.metrics_afinia.update_caso_verbal("FAILURE");
+        this.metrics_afinia.count_casos_verbales_error();
+        this.metrics_afinia.log_verbales(`✖️ [Error] rad open verbales: ${rad_open} -- ${error.response?.data["detail"]}`);
 
-        this.metrics._casos_verbales_bussy = false;
+        this.metrics_afinia._casos_verbales_bussy = false;
 
         this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
@@ -492,7 +631,7 @@ export class PqrProcessService {
   }
 
   private async process_ov(rad_open: string, caso_id: number) {
-    this.metrics.log_ov(`✅ [info] rap open oficina virtual: ${rad_open} - Petición Agente IA`);
+    this.metrics_afinia.log_ov(`✅ [info] rap open oficina virtual: ${rad_open} - Petición Agente IA`);
 
     const base = this.config.get<string>("agente.endpoint");
 
@@ -582,19 +721,19 @@ export class PqrProcessService {
               PqrEstadoEnum.PROCESADO_CLASIFICADO
           });
 
-          this.metrics.count_casos_ov_procesados();
-          this.metrics.update_caso_ov("SUCCESS");
-          this.metrics.log_ov(`✅ [info] rad open oficina virtual: ${rad_open} -- procesado - clasificado`);
+          this.metrics_afinia.count_casos_ov_procesados();
+          this.metrics_afinia.update_caso_ov("SUCCESS");
+          this.metrics_afinia.log_ov(`✅ [info] rad open oficina virtual: ${rad_open} -- procesado - clasificado`);
 
-          this.metrics._casos_ov_bussy = false;
+          this.metrics_afinia._casos_ov_bussy = false;
         });
       },
       error: (error) => {
-        this.metrics.count_casos_ov_error();
-        this.metrics.update_caso_ov("FAILURE");
-        this.metrics.log_ov(`✖️ [Error] rad open oficina virtual: ${rad_open} -- ${error.response?.data["detail"]}`);
+        this.metrics_afinia.count_casos_ov_error();
+        this.metrics_afinia.update_caso_ov("FAILURE");
+        this.metrics_afinia.log_ov(`✖️ [Error] rad open oficina virtual: ${rad_open} -- ${error.response?.data["detail"]}`);
 
-        this.metrics._casos_ov_bussy = false;
+        this.metrics_afinia._casos_ov_bussy = false;
 
         this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
@@ -604,7 +743,7 @@ export class PqrProcessService {
   }
 
   private async process_fisico(ruta_archivo: string, nombre_archivo: string, caso_id: number, rad_open: string) {
-    this.metrics.log_escritos(`✅ [info] rad open escritos: ${rad_open} - petición Agente IA`);
+    this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${rad_open} - petición Agente IA`);
 
     const base = this.config.get<string>("agente.endpoint");
     const bucket = this.config.get<any>("s3.bucket");
@@ -710,18 +849,18 @@ export class PqrProcessService {
           });
         });
 
-        this.metrics._casos_escritos_bussy = false;
+        this.metrics_afinia._casos_escritos_bussy = false;
 
-        this.metrics.count_casos_escritos_procesados();
-        this.metrics.update_caso_escrito("SUCCESS");
-        this.metrics.log_escritos(`✅ [info] rad open escritos: ${rad_open} -- procesado - clasificado`);
+        this.metrics_afinia.count_casos_escritos_procesados();
+        this.metrics_afinia.update_caso_escrito("SUCCESS");
+        this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${rad_open} -- procesado - clasificado`);
       },
       error: async (error) => {
-        this.metrics._casos_escritos_bussy = false;
+        this.metrics_afinia._casos_escritos_bussy = false;
 
-        this.metrics.count_casos_escritos_error();
-        this.metrics.update_caso_escrito("FAILURE");
-        this.metrics.log_escritos(`✖️ [Error] rad open escritos: ${rad_open} -- ${error.response?.data["detail"]}`);
+        this.metrics_afinia.count_casos_escritos_error();
+        this.metrics_afinia.update_caso_escrito("FAILURE");
+        this.metrics_afinia.log_escritos(`✖️ [Error] rad open escritos: ${rad_open} -- ${error.response?.data["detail"]}`);
 
         await this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true, procesando: false });
