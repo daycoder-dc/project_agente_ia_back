@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from "@nestjs/common";
 
 // Definición de la estructura de métricas para el último caso
 export type CasoMetric = {
@@ -11,9 +11,9 @@ export type CasoMetric = {
 export type statusCaso = "DISABLE" | "ENABLE";
 
 @Injectable()
-export class MetricsService {
-  private readonly logger = new Logger(MetricsService.name);
-  
+export class MetricsAireService {
+  private readonly logger = new Logger(MetricsAireService.name);
+
   // --- MÉTRICAS: CASOS ESCRITOS ---
   private _casos_escritos = 0;
   private _casos_escritos_procesados = 0;
@@ -75,6 +75,7 @@ export class MetricsService {
     this.logger.log(msg);
   }
 
+
   // ====================================================================
   // 1. LÓGICA DE CASOS ESCRITOS (Basado en tu código original)
   // ====================================================================
@@ -123,7 +124,7 @@ export class MetricsService {
   log_escritos(msg: string) {
     this._pushLog(this._casos_escritos_logs, msg);
   }
-
+  
   casos_escritos_reset() {
     this._casos_escritos = 0;
     this._casos_escritos_procesados = 0;
@@ -140,7 +141,7 @@ export class MetricsService {
       caso: this.casos_escritos()
     }
   }
-
+  
   casos_escritos_status(status:statusCaso) {
     this._casos_escritos_status = status;
     return this.casos_escritos();

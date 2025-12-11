@@ -1,11 +1,12 @@
+import { MetricsAfiniaService } from "./metrics_afinia_service";
+import { MetricsAireService } from "./metrics_aire_service";
 import { MetricsController } from "./metrics_controller";
-import { MetricsService } from "./metrics_service";
 import { Global, Module } from "@nestjs/common";
 
 @Global()
 @Module({
   controllers: [MetricsController],
-  providers: [MetricsService],
-  exports: [MetricsService]
+  providers: [MetricsAfiniaService, MetricsAireService],
+  exports: [MetricsAfiniaService, MetricsAireService]
 })
 export class MetricsModule {}
