@@ -37,7 +37,7 @@ export class PqrProcessService {
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
-  @Cron("0 * * * * *", { disabled: process.env.CRON_VERBALES_DISABLE == "true" })
+  @Cron("0 * * * * *", { disabled: process.env.AFINIA_CRON_VERBALES_DISABLE == "true" })
   async casos_verbales_afinia() {
     if (this.metrics_afinia._casos_verbales_bussy == true) return;
     if (this.metrics_afinia._casos_verbales_status == "DISABLE") return;
@@ -104,7 +104,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
    */
-  @Cron("0 * * * * *", { disabled: process.env.CRON_ESCRITOS_DISABLE == "true" })
+  @Cron("0 * * * * *", { disabled: process.env.AFINIA_CRON_ESCRITOS_DISABLE == "true" })
   async casos_escritos_afinia() {
     if (this.metrics_afinia._casos_escritos_bussy == true) return;
     if (this.metrics_afinia._casos_escritos_status == "DISABLE") return;
@@ -170,6 +170,10 @@ export class PqrProcessService {
             await this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
           }
         }
+
+        if (is_error) {
+          this.metrics_afinia._casos_escritos_bussy = false;
+        }
       });
     }
 
@@ -182,7 +186,7 @@ export class PqrProcessService {
 
       try {
         const bot_mercurio = await lastValueFrom(
-          this.http.get("http://localhost:3202/mercurio", {
+          this.http.get("http://localhost:3202/mercurio/afinia", {
             params: {rad_mercurio: item.rad_mercurio },
             responseType: "arraybuffer",
             timeout: 5 * 60 * 1000
@@ -210,28 +214,15 @@ export class PqrProcessService {
         await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
       }
       catch (err) {
-        this.metrics_afinia._casos_escritos_bussy = false;
-
         this.metrics_afinia.count_casos_escritos_error();
         this.metrics_afinia.update_caso_escrito("FAILURE");
         this.metrics_afinia.log_escritos(`❌ [error] rad open escritos: ${item.rad_open} -- ${err?.toString()}`);
 
         if (/ECONNREFUSED/g.test(err?.toString())) {
+          this.metrics_afinia._casos_escritos_bussy = false;
           return;
         }
 
-        if (err?.response?.data != undefined) {
-          try {
-            const data = JSON.parse(Buffer.from(err.response.data).toString());
-  
-            for (const item2 of data.logs?.split(",")) {
-              this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${item2}`);
-            }
-          } catch (err2) {
-            this.metrics_afinia.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${err2?.toString()}`);
-          }
-        }
-        
         await registrar_caso(item, "", PqrEstadoEnum.PROCESADO_ERROR);
         break;
       }
@@ -241,7 +232,7 @@ export class PqrProcessService {
   /**
     * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
   */
-  @Cron("0 * * * * *", { disabled: process.env.CRON_OV_DISABLE == "true" })
+  @Cron("0 * * * * *", { disabled: process.env.AFINIA_CRON_OV_DISABLE == "true" })
   async casos_oficina_virtual_afinia() {
     if (this.metrics_afinia._casos_ov_bussy == true) return;
     if (this.metrics_afinia._casos_ov_status == "DISABLE") return;;
@@ -308,7 +299,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza el procesamiento con el modelo.
    */
-  @Cron("0 * * * * *", { disabled: process.env.CRON_ESCRITOS_DISABLE == "true" })
+  @Cron("0 * * * * *", { disabled: process.env.AIRE_CRON_ESCRITOS_DISABLE == "true" })
   async casos_escritos_aire() {
     if (this.metrics_aire._casos_escritos_bussy == true) return;
     if (this.metrics_aire._casos_escritos_status == "DISABLE") return;
@@ -370,9 +361,16 @@ export class PqrProcessService {
 
           this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} -- pqr registrada`);
 
+          // temporal
+          this.metrics_aire._casos_escritos_bussy = false;
+
           // if (caso.pqr_archivo_ruta && caso.pqr_archivo_nombre) {
           //   await this.process_fisico(caso.pqr_archivo_ruta, caso.pqr_archivo_nombre, caso.id, item.rad_open);
           // }
+        }
+
+        if (is_error) {
+          this.metrics_afinia._casos_escritos_bussy = false;
         }
       });
     }
@@ -386,7 +384,7 @@ export class PqrProcessService {
 
       try {
         const bot_mercurio = await lastValueFrom(
-          this.http.get("http://localhost:3203/mercurio/aire", {
+          this.http.get("http://localhost:3202/mercurio/aire", {
             params: {rad_mercurio: item.rad_mercurio },
             responseType: "arraybuffer",
             timeout: 5 * 60 * 1000
@@ -414,28 +412,15 @@ export class PqrProcessService {
         await registrar_caso(item, file_path, PqrEstadoEnum.PENDIENTE_PROCESAR);
       }
       catch (err) {
-        this.metrics_aire._casos_escritos_bussy = false;
-
         this.metrics_aire.count_casos_escritos_error();
         this.metrics_aire.update_caso_escrito("FAILURE");
         this.metrics_aire.log_escritos(`❌ [error] rad open escritos: ${item.rad_open} -- ${err?.toString()}`);
 
         if (/ECONNREFUSED/g.test(err?.toString())) {
+          this.metrics_aire._casos_escritos_bussy = false;
           return;
         }
 
-        if (err?.response?.data != undefined) {
-          try {
-            const data = JSON.parse(Buffer.from(err.response.data).toString());
-  
-            for (const item2 of data.logs?.split(",")) {
-              this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${item2}`);
-            }
-          } catch (err2) {
-            this.metrics_aire.log_escritos(`✅ [info] rad open escritos: ${item.rad_open} Bot - ${err2?.toString()}`);
-          }
-        }
-        
         await registrar_caso(item, "", PqrEstadoEnum.PROCESADO_ERROR);
         break;
       }
@@ -466,7 +451,7 @@ export class PqrProcessService {
   /**
    * Ejecuta cada minuto, y realiza la validación y actualización de estado, para casos con carta proyectada
    */
-  @Cron("0 * * * * *", { disabled: process.env.CRON_CARTA_DISABLE == "true" })
+  @Cron("0 * * * * *", { disabled: process.env.SERVER_ENV == "dev" })
   async casos_carta_proyectada() {
     if (this.metrics_afinia._cartas_bussy == true) return;
 
@@ -539,13 +524,12 @@ export class PqrProcessService {
 
     obs.subscribe({
       next: async (res) => {
-        const getDesicion = () => {
-          const key = "Decision RDS (Tipología):";
+        const getDesicion = (key: string) => {
           return res.data.checklist
-            ?.find((item) => item.startsWith(key))
-            ?.replace(key, "")
-            ?.replace(/\[[A-Z]+\]$/, "")
-            ?.trim() || null;
+          ?.find((item) => item.startsWith(key))
+          ?.replace(key, "")
+          ?.replace(/\[[A-Z]+\]$/, "")
+          ?.trim() || null;
         }
 
         const clasificacion = [
@@ -554,8 +538,9 @@ export class PqrProcessService {
         ].join("");
 
         const current_time = new Date();
-        const desicion = getDesicion();
-        const isPPruebas = desicion ? /[pendiente pruebas]+/gi.test(desicion) : false;
+        const desicion_rds = getDesicion("Decision RDS (Tipología):");
+        const desicion = getDesicion("Decisión:");
+        const isPPruebas = desicion ? /pendiente pruebas/gi.test(desicion) : false;
 
         this.dts.transaction(async (manager) => {
           await manager.save(PqrChatEntity, {
@@ -595,7 +580,7 @@ export class PqrProcessService {
             agente_pclaves: res.data.processing_data?.keywords?.join(",") || null,
             agente_lectura: res.data.processing_data?.raw_text || null,
             agente_clasificacion: clasificacion,
-            agente_decision: desicion || null,
+            agente_decision: desicion_rds || null,
             agente_session_id: res.data?.session_id || null,
             cliente_nombre: res.data.processing_data?.customer_name || null,
             cliente_nic: res.data.processing_data?.nic?.toString() || null,
@@ -651,13 +636,12 @@ export class PqrProcessService {
 
     obs.subscribe({
       next: async (res) => {
-        const getDesicion = () => {
-          const key = "Decision RDS (Tipología):";
+        const getDesicion = (key: string) => {
           return res.data.checklist
-            ?.find((item) => item.startsWith(key))
-            ?.replace(key, "")
-            ?.replace(/\[[A-Z]+\]$/, "")
-            ?.trim() || null;
+          ?.find((item) => item.startsWith(key))
+          ?.replace(key, "")
+          ?.replace(/\[[A-Z]+\]$/, "")
+          ?.trim() || null;
         }
 
         const clasificacion = [
@@ -666,8 +650,9 @@ export class PqrProcessService {
         ].join("");
 
         const current_time = new Date();
-        const desicion = getDesicion();
-        const isPPruebas = desicion ? /[pendiente pruebas]+/gi.test(desicion) : false;
+        const desicion_rds = getDesicion("Decision RDS (Tipología):");
+        const desicion = getDesicion("Decisión:");
+        const isPPruebas = desicion ? /pendiente pruebas/gi.test(desicion) : false;
 
         this.dts.transaction(async (manager) => {
           await manager.save(PqrChatEntity, {
@@ -707,7 +692,7 @@ export class PqrProcessService {
             agente_pclaves: res.data.processing_data?.keywords?.join(",") || null,
             agente_lectura: res.data.processing_data?.raw_text || null,
             agente_clasificacion: clasificacion,
-            agente_decision: desicion || null,
+            agente_decision: desicion_rds || null,
             agente_session_id: res.data?.session_id || null,
             cliente_nombre: res.data.processing_data?.customer_name || null,
             cliente_nic: res.data.processing_data?.nic?.toString() || null,
@@ -778,13 +763,12 @@ export class PqrProcessService {
 
     obs.subscribe({
       next: async (res) => {
-        const getDesicion = () => {
-          const key = "Decision RDS (Tipología):";
+        const getDesicion = (key: string) => {
           return res.data.checklist
-            ?.find((item) => item.startsWith(key))
-            ?.replace(key, "")
-            ?.replace(/\[[A-Z]+\]$/, "")
-            ?.trim() || null;
+          ?.find((item) => item.startsWith(key))
+          ?.replace(key, "")
+          ?.replace(/\[[A-Z]+\]$/, "")
+          ?.trim() || null;
         }
 
         const clasificacion = [
@@ -793,8 +777,9 @@ export class PqrProcessService {
         ].join("");
 
         const current_time = new Date();
-        const desicion = getDesicion();
-        const isPPruebas = desicion ? /[pendiente pruebas]+/gi.test(desicion) : false;
+        const desicion_rds = getDesicion("Decision RDS (Tipología):");
+        const desicion = getDesicion("Decisión:");
+        const isPPruebas = desicion ? /pendiente pruebas/gi.test(desicion) : false;
 
         await this.dts.transaction(async (manager) => {
           await manager.save(PqrChatEntity, {
@@ -834,7 +819,7 @@ export class PqrProcessService {
             agente_pclaves: res.data.processing_data?.keywords.join(",") || null,
             agente_lectura: res.data.processing_data?.raw_text || null,
             agente_clasificacion: clasificacion,
-            agente_decision: desicion,
+            agente_decision: desicion_rds,
             agente_session_id: res.data?.session_id || null,
             cliente_nombre: res.data.processing_data?.customer_name || null,
             cliente_nic: res.data.processing_data?.nic?.toString() || null,
