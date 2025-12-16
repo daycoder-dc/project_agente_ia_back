@@ -11,13 +11,8 @@ module.exports = {
       watch: false
     },
     {
-      name: "bot-afinia",
-      script: "uvicorn servers.afinia_mercurio_bot:app --host 127.0.0.1 --port 3202",
-      watch: false
-    },
-    {
-      name: "bot-aire",
-      script: "uvicorn servers.aire_mercurio_bot:app --host 127.0.0.1 --port 3203",
+      name: "bot",
+      script: "uvicorn servers.mercurio_bot:app --host 127.0.0.1 --port 3202",
       watch: false
     }
   ]

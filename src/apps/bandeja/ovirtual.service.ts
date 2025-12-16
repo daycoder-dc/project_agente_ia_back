@@ -12,7 +12,6 @@ import { ConfigService } from "@nestjs/config";
 import { ChatDto } from "./params/chat_dto";
 import { HttpService } from "@nestjs/axios";
 import { DataSource } from "typeorm";
-import { AxiosError } from "axios";
 
 @Injectable()
 export class OVirtualService {
@@ -44,8 +43,7 @@ export class OVirtualService {
 
     obs.subscribe({
       next: async (res) => {
-        const getDesicion = () => {
-          const key = "Decision RDS (Tipología):";
+        const getDesicion = (key: string) => {
           return res.data.checklist
           ?.find((item) => item.startsWith(key))
           ?.replace(key, "")
@@ -57,10 +55,11 @@ export class OVirtualService {
           `1. ${res.data.processing_data?.claim_category}\n`,
           `2. ${res.data.processing_data?.claim_subcategory}\n`
         ].join("");
-        
+
         const current_time = new Date();
-        const desicion = getDesicion();
-        const isPPruebas = desicion ? /[pendiente pruebas]+/gi.test(desicion) : false;
+        const desicion_rds = getDesicion("Decision RDS (Tipología):");
+        const desicion = getDesicion("Decisión:");
+        const isPPruebas = desicion ? /pendiente pruebas/gi.test(desicion) : false;
 
         await this.dts.transaction(async (manager) => {
           await manager.save(PqrChatEntity, {
@@ -71,8 +70,8 @@ export class OVirtualService {
             text: res.data?.welcome_message
           });
 
-          await manager.update(PqrHistorialEntity, { 
-            caso_id: caso_id, 
+          await manager.update(PqrHistorialEntity, {
+            caso_id: caso_id,
             estado_id: PqrEstadoEnum.PROCESADO_CLASIFICADO
           }, { marcado: true, fecha_marcado: current_time.toISOString() });
 
@@ -81,7 +80,7 @@ export class OVirtualService {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
               estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
-              marcado: true, 
+              marcado: true,
               fecha_marcado: current_time.toISOString() });
           }
 
@@ -101,7 +100,7 @@ export class OVirtualService {
             agente_pclaves: res.data.processing_data?.keywords?.join(',') || null,
             agente_lectura: res.data.processing_data?.raw_text || null,
             agente_clasificacion: clasificacion,
-            agente_decision:  desicion,
+            agente_decision:  desicion_rds,
             agente_session_id: res.data?.session_id || null,
             cliente_nombre: res.data.processing_data?.customer_name || null,
             cliente_nic: res.data.processing_data?.nic?.toString() || null,
@@ -110,8 +109,8 @@ export class OVirtualService {
             procesado: true,
             procesando: false,
             procesado_error: false,
-            estado_id: isPPruebas ? 
-              PqrEstadoEnum.PENDIENTE_PRUEBAS : 
+            estado_id: isPPruebas ?
+              PqrEstadoEnum.PENDIENTE_PRUEBAS :
               PqrEstadoEnum.PROCESADO_CLASIFICADO
           });
         });
@@ -123,8 +122,8 @@ export class OVirtualService {
           await manager.update(PqrCasoEntity, { id: caso_id }, { procesado_error: true });
         });
 
-        this.gateway.server.emit("MODEL_PQR_ERROR", { 
-          id: session.data.id, 
+        this.gateway.server.emit("MODEL_PQR_ERROR", {
+          id: session.data.id,
           rad_open: rad_open,
           message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"
         });
@@ -175,7 +174,7 @@ export class OVirtualService {
         this.gateway.server.emit("CHAT_MODELO_COMPLETE", { id: session.data.id, rad_open: rad_open });
       },
       error: (error) =>{
-        this.gateway.server.emit("MODEL_CHAT_ERROR", { 
+        this.gateway.server.emit("MODEL_CHAT_ERROR", {
           id: session.data.id,
           rad_open: rad_open,
           message: error.response?.data["detail"] ||"Ocurrio un error en la comunicación con el modelo IA"

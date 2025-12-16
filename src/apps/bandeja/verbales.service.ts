@@ -12,7 +12,6 @@ import { ConfigService } from "@nestjs/config";
 import { HttpService } from "@nestjs/axios";
 import { ChatDto } from "./params/chat_dto";
 import { DataSource } from "typeorm";
-import { AxiosError } from "axios";
 
 @Injectable()
 export class VerbalesService {
@@ -44,8 +43,7 @@ export class VerbalesService {
 
     obs.subscribe({
       next: async (res) => {
-        const getDesicion = () => {
-          const key = "Decision RDS (Tipología):";
+        const getDesicion = (key: string) => {
           return res.data.checklist
           ?.find((item) => item.startsWith(key))
           ?.replace(key, "")
@@ -57,10 +55,11 @@ export class VerbalesService {
           `1. ${res.data.processing_data?.claim_category}\n`,
           `2. ${res.data.processing_data?.claim_subcategory}\n`
         ].join("");
-        
+
         const current_time = new Date();
-        const desicion = getDesicion();
-        const isPPruebas = desicion ? /[pendiente pruebas]+/gi.test(desicion) : false;
+        const desicion_rds = getDesicion("Decision RDS (Tipología):");
+        const desicion = getDesicion("Decisión:");
+        const isPPruebas = desicion ? /pendiente pruebas/gi.test(desicion) : false;
 
         await this.dts.transaction(async (manager) => {
           await manager.save(PqrChatEntity, {
@@ -80,7 +79,7 @@ export class VerbalesService {
             await manager.insert(PqrHistorialEntity, {
               caso_id: caso_id,
               estado_id: PqrEstadoEnum.PENDIENTE_PRUEBAS,
-              marcado: true, 
+              marcado: true,
               fecha_marcado: current_time.toISOString() });
           }
 
@@ -100,7 +99,7 @@ export class VerbalesService {
             agente_pclaves: res.data.processing_data?.keywords?.join(",") || null,
             agente_lectura: res.data.processing_data?.raw_text || null,
             agente_clasificacion: clasificacion,
-            agente_decision: desicion,
+            agente_decision: desicion_rds,
             agente_session_id: res.data?.session_id || null,
             cliente_nombre: res.data.processing_data?.customer_name || null,
             cliente_nic: res.data.processing_data?.nic?.toString() || null,
@@ -109,8 +108,8 @@ export class VerbalesService {
             procesado: true,
             procesando: false,
             procesado_error: false,
-            estado_id: isPPruebas ? 
-              PqrEstadoEnum.PENDIENTE_PRUEBAS : 
+            estado_id: isPPruebas ?
+              PqrEstadoEnum.PENDIENTE_PRUEBAS :
               PqrEstadoEnum.PROCESADO_CLASIFICADO
           });
         });
