@@ -72,7 +72,8 @@ export class BandejaService {
     const query = this.dts.getRepository(PqrUnificadaEntity)
       .createQueryBuilder("pu")
       .leftJoinAndSelect("pu.caso", "caso", "caso.eliminado = false")
-      .leftJoinAndSelect("caso.estado", "estado");
+      .leftJoinAndSelect("caso.estado", "estado")
+      .leftJoinAndSelect("caso.historial", "historial", "historial.eliminado = false")
 
     if (proyecto == "Afinia") {
       query
@@ -111,6 +112,14 @@ export class BandejaService {
       return `${year}-${month}-${day}`;
     }
 
+    const fecha_procesamiento = (fecha:any) => {
+      if (fecha) {
+        return toISODate(fecha);
+      }
+
+      return null;
+    }
+
     return (await query.getMany()).map(item => ({
       id: item.id,
       tabla_origen: item.tabla_origen,
@@ -128,6 +137,7 @@ export class BandejaService {
       carta_url: item.caso?.carta_url || null,
       desicion: item.caso?.agente_decision || null,
       paso: item.paso,
+      fecha_procesamiento: fecha_procesamiento((item.caso?.historial.find(h => h.estado_id == item.caso?.estado_id))?.fecha_marcado),
       estado_agente: item.verbales == true || item.oficina_virtual == true ?
         item.caso?.estado?.descripcion || "Pendiente Procesar" :
         item.caso?.estado?.descripcion || "Pendiente pdf. PQR",
@@ -293,7 +303,7 @@ export class BandejaService {
       `1. ${data.new_processing_data?.claim_category}\n`,
       `2. ${data.new_processing_data?.claim_subcategory}\n`
     ].join("");
-    
+
     const current_time = new Date();
     const desicion = getDesicion();
 
@@ -337,23 +347,23 @@ export class BandejaService {
   async carta_proyectada(pqr_caso: PqrCasoEntity) {
     if (pqr_caso.estado_id == PqrEstadoEnum.PROCESADO_CLASIFICADO) {
       pqr_caso.origen?.registro_carta?.sort((a, b) => a.version_archivo - b.version_archivo);
-  
+
       const carta_ruta = pqr_caso.origen?.registro_carta?.at(-1)?.clave_s3 || null;
       const current_time = new Date();
-  
+
       if (carta_ruta) {
         await this.dts.transaction(async (manager) => {
           await manager.update(PqrCasoEntity, { id: pqr_caso.id }, {
             estado_id: PqrEstadoEnum.CARTA_PROYECTADA,
             carta_url: carta_ruta
           });
-  
+
           await manager.update(PqrHistorialEntity, {
             caso_id: pqr_caso.id,
             estado_id: PqrEstadoEnum.CARTA_PROYECTADA
           }, { marcado: true, fecha_marcado: current_time.toISOString() });
         });
-  
+
         return true;
       }
     }
@@ -581,10 +591,10 @@ export class BandejaService {
         throw new InternalServerErrorException("No se encontró relación pqr");
       }
 
-      const caso_folder = pqrCaso.origen.verbales == true ? 
-        'verbales' : 
-        pqrCaso.origen.oficina_virtual == true ? 
-        'oficina_virtual' : 
+      const caso_folder = pqrCaso.origen.verbales == true ?
+        'verbales' :
+        pqrCaso.origen.oficina_virtual == true ?
+        'oficina_virtual' :
         'escritas';
 
       const rad_folder = pqrCaso.origen.rad_open || "unknow";
